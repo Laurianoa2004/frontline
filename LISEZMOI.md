@@ -72,6 +72,10 @@ devient l'hôte. La salle se ferme quand tout le monde est parti. 10 joueurs max
   (L115 : ×4, ×6, ×8, ×12 · Barrett : ×4 à ×16), télémètre (distance en mètres, en rouge sur un ennemi),
   **Maj** pour retenir sa respiration et stabiliser la visée (4 s, puis récupération), vue qui porte plus loin.
   Sur téléphone : boutons **ZOOM + / ZOOM −** et **SOUFFLE**.
+- **Mouvements tactiques** : **C** s'accroupir (appui = bascule, **Ctrl** maintenu = temporaire), **X** s'allonger
+  (très précis, visée de sniper presque immobile, difficile à toucher), **C** ou **Ctrl** pendant un sprint = **glissade**,
+  **A / E** (Q / E en QWERTY) **se pencher** pour tirer depuis un coin de mur, **Espace** devant un muret ou une caisse
+  = **escalade**. Sur téléphone : boutons **ACCR.**, **ALLONGÉ** et **◀ ▶** pour se pencher.
 - **Chat** : **T** ou **Entrée** pour écrire, **Entrée** pour envoyer (bouton 💬 sur téléphone).
 - **Classement mondial** : onglet **Profil**, les 10 meilleurs joueurs.
 - Nouveaux défis : *Soutien aérien* et *Récupérateur*.
@@ -153,7 +157,9 @@ les collisions ne testent que les obstacles proches, et l'interface ne se redess
 |---|---|
 | ZQSD / WASD | Se déplacer |
 | Clic gauche / droit | Tirer / viser |
-| Maj · Espace · C | Sprinter · sauter · s'accroupir |
+| Maj · Espace | Sprinter · sauter (ou escalader un muret) |
+| C · X | S'accroupir · s'allonger (C en sprintant = glissade) |
+| A / E (Q / E en QWERTY) | Se pencher à gauche / à droite |
 | R · G · V | Recharger · grenade · coup de couteau |
 | 4 · 5 | Drone espion · frappe aérienne (si disponibles) |
 | T ou Entrée | Écrire dans le chat |

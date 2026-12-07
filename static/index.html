@@ -159,6 +159,13 @@
   #inviteBox .lnk{font-size:12px;color:#aab5a0;word-break:break-all;margin:4px 0 8px}
   .btn2{background:#d8a031;color:#151a12;border:0;font-weight:900;padding:9px 14px;cursor:pointer;margin:2px;font-size:13px;letter-spacing:1px}
   #roomBadge{position:absolute;left:18px;top:196px;font-size:11px;letter-spacing:1px;color:#ffd04a;text-shadow:0 1px 3px #000;font-weight:800}
+  #stance{position:absolute;left:34px;bottom:88px;font-size:12px;letter-spacing:2px;color:#cfd6c4;text-shadow:0 1px 3px #000;font-weight:800}
+  body.touch #stance{left:50%;transform:translateX(-50%);bottom:96px;font-size:10px}
+  #tProne{right:calc(60px + env(safe-area-inset-right));bottom:244px;display:none}
+  body.touch #tProne{display:flex}
+  #tLeanL,#tLeanR{width:46px;height:46px;font-size:16px}
+  #tLeanL{left:calc(20px + env(safe-area-inset-left));top:46%}
+  #tLeanR{left:calc(74px + env(safe-area-inset-left));top:46%}
   #prot{position:absolute;left:50%;top:38%;transform:translateX(-50%);font-weight:900;letter-spacing:3px;color:#8fd0ff;text-shadow:0 2px 4px #000}
   #ksHud{position:absolute;right:34px;bottom:150px;text-align:right;font-size:13px;font-weight:800;letter-spacing:1px;text-shadow:0 1px 3px #000}
   #ksHud .ready{color:#ffd04a}
@@ -306,7 +313,9 @@
           <div class="controls keys">
             <b>ZQSD / WASD</b> se déplacer · <b>Espace</b> sauter<br>
             <b>Clic G</b> tirer · <b>Clic D</b> viser / lunette<br>
-            <b>Maj</b> sprinter · <b>C / Ctrl</b> s'accroupir<br>
+            <b>Maj</b> sprinter · <b>C</b> s'accroupir · <b>X</b> s'allonger<br>
+            <b>C ou Ctrl en sprintant</b> glissade · <b>A / E</b> se pencher<br>
+            <b>Espace</b> devant un muret : escalade<br>
             <b>R</b> recharger · <b>G</b> grenade · <b>V</b> coup de couteau<br>
             <b>1 2 3 / molette</b> principale / secondaire / couteau<br>
             <b>Tab</b> classement · <b>Échap</b> pause et équipement
@@ -355,6 +364,7 @@
   <div id="hplbl">SANTÉ</div>
   <div id="roomBadge"></div>
   <div id="prot" class="hidden">🛡 PROTÉGÉ</div>
+  <div id="stance"></div>
   <div id="ksHud"></div>
   <div id="chatbox"></div>
   <input type="text" id="chatIn" class="hidden" maxlength="120" placeholder="Message (Entrée pour envoyer, Échap pour annuler)">
@@ -376,6 +386,9 @@
   <div class="tb hidden" id="tZout">ZOOM −</div>
   <div class="tb hidden" id="tBreath">SOUFFLE</div>
   <div class="tb" id="tCrouch">ACCR.</div>
+  <div class="tb" id="tProne">ALLONGÉ</div>
+  <div class="tb" id="tLeanL">◀</div>
+  <div class="tb" id="tLeanR">▶</div>
   <div class="tb" id="tJump">SAUT</div>
   <div class="tb" id="tReload">RECH.</div>
   <div class="tb" id="tNade">GREN.</div>
@@ -770,7 +783,8 @@ function spatial(pos) {
 
 // ------------------------------------------------------------------ joueur local
 const P = { pos: new THREE.Vector3(0, 0, 20), vel: new THREE.Vector3(), yaw: 0, pitch: 0, onGround: false, crouch: false, alive: false, hp: 100, eye: 1.65 };
-const RAD = 0.4, STAND = 1.8, CROUCH_H = 1.2, GRAV = 24, JUMP = 7.8;
+const RAD = 0.4, STAND = 1.8, CROUCH_H = 1.2, PRONE_H = 0.6, GRAV = 24, JUMP = 7.8;
+const STANCE_H = [STAND, CROUCH_H, PRONE_H], STANCE_EYE = [1.65, 1.05, 0.42];
 const keys = {};
 let locked = false, inGame = false, mouseHeld = false, adsHeld = false;
 let myId = null, killLimit = 30, timeLeft = 600, matchState = 'play', profile = null;
@@ -802,7 +816,7 @@ function applyMode(m) {
   if (m.kl) killLimit = m.kl;
   if (m.ts) teamScores = { 1: +m.ts['1'] || 0, 2: +m.ts['2'] || 0 };
 }
-const pHeight = () => P.crouch ? CROUCH_H : STAND;
+const pHeight = () => STANCE_H[P.cs || 0];
 const overlapXZ = (c, x, z) => x + RAD > c.minX && x - RAD < c.maxX && z + RAD > c.minZ && z - RAD < c.maxZ;
 function moveAxis(axis, delta) {
   if (!delta) return;
@@ -825,8 +839,50 @@ function moveY(dt) {
     else if (P.vel.y > 0 && oldY + h <= c.minY + 0.05 && p.y + h > c.minY) { p.y = c.minY - h; P.vel.y = 0; }
   }
 }
-function canStand() {
-  for (const c of nearby(P.pos.x, P.pos.z, 1.5)) if (overlapXZ(c, P.pos.x, P.pos.z) && c.minY > P.pos.y + 0.1 && c.minY < P.pos.y + STAND) return false;
+function canStand(h = STAND) {
+  for (const c of nearby(P.pos.x, P.pos.z, 1.5)) if (overlapXZ(c, P.pos.x, P.pos.z) && c.minY > P.pos.y + 0.1 && c.minY < P.pos.y + h) return false;
+  return true;
+}
+// ---- postures : 0 debout, 1 accroupi, 2 allongé · glissade · penché · escalade
+const MV = { stance: 0, slideT: 0, lean: 0, mantle: null, stanceMsg: 0 };
+function setStance(st) {
+  if (st === MV.stance) return;
+  MV.stance = st; MV.stanceMsg = now + 1.2;
+  beep(st === 2 ? 220 : st === 1 ? 300 : 380, .05, .05, 'triangle');
+}
+function toggleCrouch() {
+  if (!P.alive) return;
+  if (sprinting && P.onGround && MV.slideT <= 0) { startSlide(); return; }
+  setStance(MV.stance === 1 ? 0 : 1);
+}
+function toggleProne() { if (P.alive) setStance(MV.stance === 2 ? 0 : 2); }
+function startSlide() {
+  const sy = Math.sin(P.yaw), cy = Math.cos(P.yaw);
+  P.vel.x = -sy * 11; P.vel.z = -cy * 11; MV.slideT = 0.75; setStance(1); swish();
+}
+function tryMantle() {
+  // escalade : un obstacle juste devant, dont le dessus est entre 0,8 m et 1,9 m au-dessus des pieds
+  const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw);
+  for (const dist of [0.55, 0.8, 1.05]) {
+    const x = P.pos.x + fx * dist, z = P.pos.z + fz * dist;
+    let top = null;
+    for (const c of nearby(x, z, 1)) {
+      if (x > c.minX - .2 && x < c.maxX + .2 && z > c.minZ - .2 && z < c.maxZ + .2 && c.minY <= P.pos.y + 0.3) {
+        const t = c.maxY - P.pos.y; if (t > 0.8 && t <= 1.9) top = Math.max(top ?? -1, c.maxY); else if (t > 1.9) return false;
+      }
+    }
+    if (top === null) continue;
+    const tx = P.pos.x + fx * (dist + 0.45), tz = P.pos.z + fz * (dist + 0.45);
+    for (const c of nearby(tx, tz, 1)) if (tx + RAD > c.minX && tx - RAD < c.maxX && tz + RAD > c.minZ && tz - RAD < c.maxZ && c.maxY > top + 0.05 && c.minY < top + STAND) return false;
+    MV.mantle = { from: P.pos.clone(), to: new THREE.Vector3(tx, top, tz), t: 0 };
+    P.vel.set(0, 0, 0); setStance(0); swish();
+    return true;
+  }
+  return false;
+}
+function leanFree(side) {
+  const rx = Math.cos(P.yaw) * side * 0.6, rz = -Math.sin(P.yaw) * side * 0.6, x = P.pos.x + rx, z = P.pos.z + rz, y = P.pos.y + P.eye;
+  for (const c of nearby(x, z, 1)) if (x > c.minX - .15 && x < c.maxX + .15 && z > c.minZ - .15 && z < c.maxZ + .15 && y > c.minY && y < c.maxY + .1) return false;
   return true;
 }
 
@@ -1151,7 +1207,7 @@ function currentSpread() {
   const w = WEAPONS[cur]; if (w.melee) return 0.02;
   const moving = Math.hypot(P.vel.x, P.vel.z) > 1;
   let s = w.spread * (1 - adsT) + w.ads * adsT;
-  if (moving) s *= 1.6; if (P.crouch) s *= 0.7; if (!P.onGround) s += 0.06;
+  if (moving) s *= 1.6; if (P.prone) s *= 0.4; else if (P.crouch) s *= 0.7; if (!P.onGround) s += 0.06; if (MV.slideT > 0) s *= 1.8;
   return s;
 }
 function hitTargets() {
@@ -1300,6 +1356,8 @@ function updateHud(dt) {
   C('reloadHint', 'hidden', !(P.alive && st && st.mag <= Math.ceil(w.mag * 0.25) && !reloading && st.reserve > 0));
   S('hpfill', 'width', Math.round(P.hp / MAXHP * 100) + '%'); S('hpfill', 'background', P.hp < MAXHP * .3 ? '#ff5a4e' : '#e8e8e8'); T('hplbl', `SANTÉ ${Math.ceil(P.hp)}`);
   C('prot', 'hidden', !(P.alive && now < protUntil));
+  const stTxt = !P.alive ? '' : MV.mantle ? '⤴ ESCALADE' : MV.slideT > 0 ? '» GLISSADE' : ['🧍 DEBOUT', '🧎 ACCROUPI', '🛌 ALLONGÉ'][P.cs || 0] + (Math.abs(MV.lean) > 0.3 ? (MV.lean > 0 ? ' · PENCHÉ ▶' : ' · ◀ PENCHÉ') : '');
+  T('stance', stTxt);
   const ksTxt = (ks.uav ? `<div class="ready">[4] DRONE ESPION ×${ks.uav}</div>` : '') + (ks.air ? `<div class="ready">[5] FRAPPE AÉRIENNE ×${ks.air}</div>` : '') +
     (streak < 5 ? `<div class="prog">Série ${streak} · ${streak < 3 ? 'drone à 3' : 'frappe à 5'}</div>` : '') + (now < uavUntil ? `<div class="ready">📡 DRONE ACTIF ${Math.ceil(uavUntil - now)} s</div>` : '');
   H('ksHud', ksTxt);
@@ -1320,7 +1378,8 @@ function updateHud(dt) {
     S('breathB', 'width', Math.round(breath * 100) + '%');
     T('breathT', breath <= 0 ? 'À bout de souffle…' : holdingBreath ? 'Souffle retenu' : (IS_TOUCH ? 'SOUFFLE pour stabiliser' : '[Maj] retenir sa respiration'));
   }
-  if (IS_TOUCH) { C('tZin', 'hidden', !(sc && w.zooms)); C('tZout', 'hidden', !(sc && w.zooms)); C('tBreath', 'hidden', !sc); }
+  if (IS_TOUCH) { C('tCrouch', 'on', P.cs === 1); C('tProne', 'on', P.cs === 2);
+    C('tZin', 'hidden', !(sc && w.zooms)); C('tZout', 'hidden', !(sc && w.zooms)); C('tBreath', 'hidden', !sc); }
   if (hitTimer > 0) { hitTimer -= dt; if (hitTimer <= 0) $('hit').style.opacity = 0; }
   if (notifTimer > 0) { notifTimer -= dt; if (notifTimer <= 0) $('notif').style.opacity = 0; }
   if (mode === 'ffa' || !myTeam) {
@@ -1474,15 +1533,15 @@ function handle(m) {
       break;
     case 'snap':
       timeLeft = m.tl;
-      for (const [id, x, y, z, ry, rx, c, w, hp] of m.ps) {
+      for (const [id, x, y, z, ry, rx, c, w, hp, alive, tm, lean] of m.ps) {
         if (id === myId) { P.hp = hp; continue; }
         const r = remotes.get(id); if (!r) continue;
-        r.target.set(x, y, z); r.tRy = ry; r.crouch = !!c;
+        r.target.set(x, y, z); r.tRy = ry; r.crouch = c === 1; r.prone = c === 2; r.lean = lean || 0;
       }
       break;
     case 'spawn':
       if (m.id === myId) {
-        P.pos.fromArray(m.p); P.vel.set(0, 0, 0); P.yaw = m.ry; P.pitch = 0; P.hp = MAXHP; P.alive = true; protUntil = now + (m.prot || 0); P.crouch = false; P.eye = 1.65;
+        P.pos.fromArray(m.p); P.vel.set(0, 0, 0); P.yaw = m.ry; P.pitch = 0; P.hp = MAXHP; P.alive = true; protUntil = now + (m.prot || 0); P.crouch = P.prone = false; P.cs = 0; MV.stance = 0; MV.slideT = 0; MV.lean = 0; MV.mantle = null; P.eye = 1.65;
         equip(); streak = 0; $('death').classList.add('hidden');
       } else {
         const r = remotes.get(m.id); if (!r) break;
@@ -1561,24 +1620,51 @@ function updatePlayer(dt) {
     camera.rotation.set(P.pitch, P.yaw, Math.min(0.5, (1.65 - P.eye) * 0.4));
     return;
   }
-  const wantCrouch = keys.KeyC || keys.ControlLeft || touch.crouch;
-  if (wantCrouch) P.crouch = true; else if (P.crouch && canStand()) P.crouch = false;
+  // escalade en cours : on suit une courbe, sans physique
+  if (MV.mantle) {
+    const m = MV.mantle; m.t += dt / 0.38; const t = Math.min(1, m.t);
+    P.pos.lerpVectors(m.from, m.to, t); P.pos.y = m.from.y + (m.to.y - m.from.y) * Math.min(1, t * 1.6) + Math.sin(t * Math.PI) * 0.25;
+    if (t >= 1) { MV.mantle = null; P.onGround = true; P.vel.set(0, 0, 0); }
+    camera.position.set(P.pos.x, P.pos.y + P.eye, P.pos.z); camera.rotation.set(P.pitch - Math.sin(t * Math.PI) * 0.12, P.yaw, 0);
+    return;
+  }
+  // posture voulue (Ctrl maintenu = accroupi), puis vérification de la place au-dessus
+  let want = MV.stance;
+  if ((keys.ControlLeft || keys.ControlRight || touch.crouch) && want === 0) want = 1;
+  if (MV.slideT > 0) want = Math.max(want, 1);
+  let cs = P.cs || 0;
+  if (want < cs) { if (canStand(STANCE_H[want])) cs = want; else if (want === 0 && cs === 2 && canStand(CROUCH_H)) cs = 1; }
+  else cs = want;
+  if (cs !== MV.stance && want === MV.stance && cs > want) { /* bloqué par un plafond : reste baissé */ }
+  P.cs = cs; P.crouch = cs >= 1; P.prone = cs === 2;
   let fwd = (keys.KeyW || keys.KeyZ ? 1 : 0) - (keys.KeyS ? 1 : 0);
-  let str = (keys.KeyD ? 1 : 0) - (keys.KeyA || keys.KeyQ ? 1 : 0);
+  let str = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
   if (touch.jx || touch.jy) { fwd = -touch.jy; str = touch.jx; }
-  sprinting = (!!keys.ShiftLeft || touch.jy < -0.93) && fwd > 0.5 && adsT < 0.3 && !P.crouch && !mouseHeld && !reloading;
-  let speed = 5.4 * (WEAPONS[cur].speed || 1); if (sprinting) speed *= 1.52; if (P.crouch) speed = 2.7; if (adsHeld) speed = Math.min(speed, 3.4);
+  sprinting = (!!keys.ShiftLeft || touch.jy < -0.93) && fwd > 0.5 && adsT < 0.3 && cs === 0 && !mouseHeld && !reloading;
+  let speed = 5.4 * (WEAPONS[cur].speed || 1); if (sprinting) speed *= 1.52; if (cs === 1) speed = 2.7; if (cs === 2) speed = 1.25; if (adsHeld) speed = Math.min(speed, cs === 2 ? 0.8 : 3.4);
   const sy = Math.sin(P.yaw), cy = Math.cos(P.yaw);
   let wx = -sy * fwd + cy * str, wz = -cy * fwd - sy * str; const l = Math.hypot(wx, wz); if (l > 1) { wx /= l; wz /= l; }
   const k = Math.min(1, (P.onGround ? 12 : 2.5) * dt);
-  P.vel.x += (wx * speed - P.vel.x) * k; P.vel.z += (wz * speed - P.vel.z) * k;
-  if ((keys.Space || now < touch.jumpUntil) && P.onGround) { P.vel.y = JUMP; P.onGround = false; touch.jumpUntil = 0; }
+  if (MV.slideT > 0) {
+    MV.slideT -= dt; const f = Math.max(0, 1 - 1.9 * dt); P.vel.x *= f; P.vel.z *= f;
+    if (MV.slideT <= 0 && !(keys.ControlLeft || keys.ControlRight)) setStance(fwd > 0 && (keys.ShiftLeft || touch.jy < -0.93) ? 0 : 1);
+  } else { P.vel.x += (wx * speed - P.vel.x) * k; P.vel.z += (wz * speed - P.vel.z) * k; }
+  const jumpReq = keys.Space || now < touch.jumpUntil;
+  if (jumpReq && cs > 0 && MV.slideT <= 0) { if (canStand()) setStance(0); keys.Space = false; touch.jumpUntil = 0; }
+  else if (jumpReq && cs === 0 && (P.onGround || P.vel.y > -2) && tryMantle()) { keys.Space = false; touch.jumpUntil = 0; return; }
+  else if (jumpReq && P.onGround && cs === 0) { P.vel.y = JUMP; P.onGround = false; touch.jumpUntil = 0; }
   moveAxis('x', P.vel.x * dt); moveAxis('z', P.vel.z * dt); moveY(dt);
-  const eyeT = P.crouch ? 1.05 : 1.65; P.eye += (eyeT - P.eye) * Math.min(1, dt * 12);
+  const eyeT = MV.slideT > 0 ? 0.85 : STANCE_EYE[cs]; P.eye += (eyeT - P.eye) * Math.min(1, dt * (cs === 2 ? 6 : 12));
+  // se pencher (A / E en AZERTY = Q / E en QWERTY)
+  let lw = (keys.KeyE ? 1 : 0) - (keys.KeyQ ? 1 : 0) + (touch.lean || 0);
+  if (sprinting || MV.slideT > 0 || cs === 2) lw = 0;
+  if (lw && !leanFree(Math.sign(lw))) lw = 0;
+  MV.lean += (lw - MV.lean) * Math.min(1, dt * 9);
   const hs = Math.hypot(P.vel.x, P.vel.z);
   if (P.onGround && hs > 0.5) bobT += dt * hs * 1.5;
   const bob = Math.sin(bobT * 2) * 0.035 * Math.min(1, hs / 5) * (1 - adsT * 0.8), sh = shake * 0.06;
-  camera.position.set(P.pos.x, P.pos.y + P.eye + bob, P.pos.z);
+  const lx = Math.cos(P.yaw) * MV.lean * 0.55, lz = -Math.sin(P.yaw) * MV.lean * 0.55;
+  camera.position.set(P.pos.x + lx, P.pos.y + P.eye + bob - Math.abs(MV.lean) * 0.08, P.pos.z + lz);
   // balancement de la lunette (retiens ta respiration pour le stabiliser)
   const w = WEAPONS[cur];
   holdingBreath = (keys.ShiftLeft || keys.ShiftRight || touchBreath) && w.scope && adsT > 0.5 && breath > 0;
@@ -1586,11 +1672,12 @@ function updatePlayer(dt) {
   scopeT += dt;
   let swayA = 0;
   if (w.scope && adsT > 0.5) {
-    swayA = 0.0035 * (P.crouch ? 0.55 : 1) * (hs > 1 ? 2.2 : 1) * (holdingBreath ? 0.12 : 1) * (breath <= 0 ? 1.8 : 1) * (IS_TOUCH ? 0.6 : 1);
+    swayA = 0.0035 * (cs === 2 ? 0.25 : cs === 1 ? 0.55 : 1) * (hs > 1 ? 2.2 : 1) * (holdingBreath ? 0.12 : 1) * (breath <= 0 ? 1.8 : 1) * (IS_TOUCH ? 0.6 : 1);
     swayA *= Math.min(1, (WEAPONS[cur].zooms ? WEAPONS[cur].zooms[zoomIdx[cur]] : 4) / 8 + 0.5);
   }
   const swX = Math.sin(scopeT * 1.1) * swayA + Math.sin(scopeT * 2.3) * swayA * 0.3, swY = Math.cos(scopeT * 0.8) * swayA * 0.8;
-  camera.rotation.set(P.pitch + swY + (Math.random() - .5) * sh, P.yaw + swX + (Math.random() - .5) * sh, 0);
+  const slideRoll = MV.slideT > 0 ? 0.06 : 0;
+  camera.rotation.set(P.pitch + swY + (Math.random() - .5) * sh, P.yaw + swX + (Math.random() - .5) * sh, -MV.lean * 0.2 + slideRoll);
 }
 function updateWeapon(dt) {
   const w = WEAPONS[cur], g = guns[cur], knife = guns.knife; if (!g) return;
@@ -1634,6 +1721,8 @@ function updateWeapon(dt) {
   g.userData.spr += ((sprinting ? 1 : 0) - g.userData.spr) * Math.min(1, dt * 10);
   const s = g.userData.spr; pos.x -= 0.08 * s; pos.y -= 0.04 * s; ry += 0.7 * s; rx -= 0.2 * s;
   if (reloading) { const t = (now - reloadStart) / w.reload, k = Math.sin(Math.min(1, t) * Math.PI); rx -= k * 0.6; pos.y -= k * 0.08; rz += k * 0.4; }
+  if (P.prone && adsT < 0.5) { pos.y -= 0.03; rz += 0.12; }
+  rz -= MV.lean * 0.15;
   g.position.copy(pos); g.rotation.set(rx, ry, rz);
 }
 const _prev = new THREE.Vector3();
@@ -1648,6 +1737,13 @@ function updateRemotes(dt) {
     r.legs[0].rotation.x = sw; r.legs[1].rotation.x = -sw;
     r.body.scale.y += ((r.crouch ? 0.7 : 1) - r.body.scale.y) * k;
     if (!r.alive) { r.deadT += dt; r.body.rotation.x = Math.max(-Math.PI / 2, -r.deadT * 5); if (r.deadT > 3.2) r.root.visible = false; }
+    else {
+      r.body.rotation.x += ((r.prone ? -1.45 : 0) - r.body.rotation.x) * k;
+      r.body.position.y += ((r.prone ? 0.18 : 0) - r.body.position.y) * k;
+      r.body.rotation.z += (-(r.lean || 0) * 0.28 - r.body.rotation.z) * k;
+      r.tag.position.y += ((r.prone ? 0.9 : r.crouch ? 1.75 : 2.25) - r.tag.position.y) * k;
+      if (r.prone) { r.legs[0].rotation.x *= .5; r.legs[1].rotation.x *= .5; }
+    }
     r.tag.visible = r.alive && (r.mate || r.root.position.distanceTo(P.pos) < 55);
   }
 }
@@ -1670,7 +1766,7 @@ function loop() {
     sendAcc += dt;
     if (sendAcc > 0.05 && P.alive) {
       sendAcc = 0;
-      send({ t: 's', p: [+P.pos.x.toFixed(2), +P.pos.y.toFixed(2), +P.pos.z.toFixed(2)], ry: +P.yaw.toFixed(3), rx: +P.pitch.toFixed(3), c: P.crouch ? 1 : 0, w: cur });
+      send({ t: 's', p: [+P.pos.x.toFixed(2), +P.pos.y.toFixed(2), +P.pos.z.toFixed(2)], ry: +P.yaw.toFixed(3), rx: +P.pitch.toFixed(3), c: P.cs || 0, l: +MV.lean.toFixed(2), w: cur });
     }
   }
   renderer.info.reset(); renderer.clear();
@@ -1731,6 +1827,9 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyR') startReload();
   if (e.code === 'KeyG') throwNade();
   if (e.code === 'KeyV') melee();
+  if (e.code === 'KeyC' && !e.repeat) toggleCrouch();
+  if (e.code === 'KeyX' && !e.repeat) toggleProne();
+  if ((e.code === 'ControlLeft' || e.code === 'ControlRight') && !e.repeat && sprinting) startSlide();
   if (e.code === 'Digit4') useKs('uav');
   if (['Equal', 'NumpadAdd', 'BracketRight'].includes(e.code)) changeZoom(1);
   if (['Minus', 'Digit6', 'NumpadSubtract', 'BracketLeft'].includes(e.code)) changeZoom(-1);
@@ -1868,7 +1967,12 @@ if (IS_TOUCH) {
   }, { passive: false });
   tbtn('tFire', t => { if (!canAct()) return; touch.fireId = t.identifier; touch.lx = t.clientX; touch.ly = t.clientY; mouseHeld = true; if (!WEAPONS[cur].auto) fire(); });
   tbtn('tAds', () => { if (!canAct()) return; adsHeld = !adsHeld; $('tAds').classList.toggle('on', adsHeld); });
-  tbtn('tCrouch', () => { if (!canAct()) return; touch.crouch = !touch.crouch; $('tCrouch').classList.toggle('on', touch.crouch); });
+  tbtn('tCrouch', () => { if (!canAct()) return; toggleCrouch(); });
+  tbtn('tProne', () => { if (!canAct()) return; toggleProne(); });
+  for (const [id, v] of [['tLeanL', -1], ['tLeanR', 1]]) {
+    $(id).addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); touch.lean = v; $(id).classList.add('on'); }, { passive: false });
+    $(id).addEventListener('touchend', e => { e.preventDefault(); touch.lean = 0; $(id).classList.remove('on'); }, { passive: false });
+  }
   tbtn('tJump', () => { if (canAct()) touch.jumpUntil = now + 0.25; });
   tbtn('tReload', () => { if (canAct()) startReload(); });
   tbtn('tNade', () => { if (canAct()) throwNade(); });
@@ -1948,7 +2052,7 @@ function play() {
 $('playBtn').onclick = play;
 $('nameIn').addEventListener('keydown', e => { if (e.key === 'Enter') play(); });
 
-if (location.hash === '#debug') window.__fl = { P, remotes, fire, melee, throwNade, setAds: v => adsHeld = v, setLocked: v => locked = v, sw: switchWeapon, get cur() { return cur; }, get profile() { return profile; }, eq: (p, s) => { profile.loadout = { p, s }; equip(); }, pdbg: () => { const out = []; for (let i = 0; i < PMAX; i++) if (pLife[i] > 0) out.push([i, +pSize[i].toFixed(2), +pPos[i*3+1].toFixed(1), pGrav[i]]); return { active: out.length, big: out.filter(o => o[1] > .4) }; }, lockScale: () => { Q.scaleMin = rScale; }, get q() { return QLEVEL; }, get info() { return { calls: renderer.info.render.calls, tris: renderer.info.render.triangles }; } };
+if (location.hash === '#debug') window.__fl = { P, remotes, fire, melee, throwNade, setAds: v => adsHeld = v, setLocked: v => locked = v, sw: switchWeapon, get cur() { return cur; }, get profile() { return profile; }, mv: MV, eq: (p, s) => { profile.loadout = { p, s }; equip(); }, pdbg: () => { const out = []; for (let i = 0; i < PMAX; i++) if (pLife[i] > 0) out.push([i, +pSize[i].toFixed(2), +pPos[i*3+1].toFixed(1), pGrav[i]]); return { active: out.length, big: out.filter(o => o[1] > .4) }; }, lockScale: () => { Q.scaleMin = rScale; }, get q() { return QLEVEL; }, get info() { return { calls: renderer.info.render.calls, tris: renderer.info.render.triangles }; } };
 setRoomChoice(roomChoice);
 connect();
 loop();

@@ -510,6 +510,7 @@ class Player:
         self.room = None
         self.ks = {"uav": 0, "air": 0}
         self.last_chat = 0.0
+        self.lean = 0.0
 
     def info(self):
         return {"id": self.id, "name": self.name, "color": self.color, "alive": self.alive,
@@ -891,7 +892,7 @@ def bot_move(R, b, dx, dz, speed, dt):
 
 
 def can_see(R, a, t):
-    return not seg_blocked((a.p[0], 1.55, a.p[2]), (t.p[0], t.p[1] + (0.9 if t.c else 1.3), t.p[2]), R.cur["solid"])
+    return not seg_blocked((a.p[0], 1.55, a.p[2]), (t.p[0], t.p[1] + (0.35 if t.c == 2 else 0.9 if t.c else 1.3), t.p[2]), R.cur["solid"])
 
 
 async def bot_update(R, b, dt, now):
@@ -935,7 +936,7 @@ async def bot_update(R, b, dt, now):
             if not can_see(R, b, tgt):
                 br.target = None
                 return
-            chance = min(0.8, R.skill() * max(0.08, 0.42 - d / 110)) * (0.7 if tgt.c else 1.0)
+            chance = min(0.8, R.skill() * max(0.08, 0.42 - d / 110)) * (0.45 if tgt.c == 2 else 0.7 if tgt.c else 1.0)
             hit = random.random() < chance
             a = [round(b.p[0] - math.sin(b.ry) * 0.6, 2), 1.4, round(b.p[2] - math.cos(b.ry) * 0.6, 2)]
             off = 0 if hit else 1
@@ -1188,7 +1189,11 @@ async def ws_handler(request):
                     player.rx = round(float(m.get("rx", 0)), 3)
                 except (TypeError, ValueError):
                     pass
-                player.c = 1 if m.get("c") else 0
+                try:
+                    player.c = max(0, min(2, int(m.get("c", 0))))
+                    player.lean = max(-1.0, min(1.0, round(float(m.get("l", 0)), 2)))
+                except (TypeError, ValueError):
+                    player.c, player.lean = 0, 0.0
                 if m.get("w") in WEAPONS:
                     player.w = m["w"]
             elif t == "shot":
@@ -1297,7 +1302,7 @@ async def room_tick(R, dt, now):
         if p.is_bot and p.id in R.players:
             await bot_update(R, p, dt, now)
     if R.players:
-        ps = [[p.id, *p.p, round(p.ry, 3), p.rx, p.c, p.w, int(p.hp), 1 if p.alive else 0, p.team] for p in R.players.values()]
+        ps = [[p.id, *p.p, round(p.ry, 3), p.rx, p.c, p.w, int(p.hp), 1 if p.alive else 0, p.team, p.lean] for p in R.players.values()]
         await R.broadcast({"t": "snap", "tl": R.time_left(), "ps": ps})
 
 
