@@ -57,7 +57,7 @@ TICK = 1 / 20
 WEAPONS = {
     "ar":      dict(dmg=25,  hm=1.8,  cd=0.088, pel=1, lvl=1,  slot="p"),
     "smg":     dict(dmg=20,  hm=1.6,  cd=0.07,  pel=1, lvl=1,  slot="p"),
-    "sniper":  dict(dmg=100, hm=2.0,  cd=0.9,   pel=1, lvl=3,  slot="p"),
+    "sniper":  dict(dmg=100, hm=2.0,  cd=0.9,   pel=1, lvl=1,  slot="p"),
     "ak":      dict(dmg=31,  hm=1.8,  cd=0.1,   pel=1, lvl=5,  slot="p"),
     "shotgun": dict(dmg=14,  hm=1.3,  cd=0.75,  pel=8, lvl=7,  slot="p"),
     "lmg":     dict(dmg=26,  hm=1.6,  cd=0.075, pel=1, lvl=13, slot="p"),

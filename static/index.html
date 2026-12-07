@@ -186,10 +186,16 @@
   #hit i{position:absolute;left:12px;top:0;width:2px;height:8px;background:#fff;transform-origin:1px 13px;box-shadow:0 0 2px #000}
   #hit.kill i{background:#ff3b30}
   #vig{position:absolute;inset:0;background:radial-gradient(ellipse at center,transparent 45%,rgba(160,0,0,.85) 100%);opacity:0}
-  #scope{position:absolute;inset:0;background:radial-gradient(circle at center,transparent 0,transparent 36vh,#000 36.3vh)}
-  #scope:before,#scope:after{content:"";position:absolute;background:#000}
-  #scope:before{left:0;right:0;top:50%;height:1px}
-  #scope:after{top:0;bottom:0;left:50%;width:1px}
+  #scope{position:absolute;inset:0;background:radial-gradient(circle at center,transparent 0,transparent 41vh,rgba(0,0,0,.55) 41.5vh,#000 43vh)}
+  #scope svg{position:absolute;left:50%;top:50%;width:86vh;height:86vh;transform:translate(-50%,-50%)}
+  #scopeInfo{position:absolute;left:50%;top:calc(50% + 24vh);transform:translateX(-50%);display:flex;gap:18px;font:700 13px monospace;color:#cfe;text-shadow:0 0 3px #000;letter-spacing:1px}
+  #scopeInfo b{color:#ffd04a}
+  #breath{position:absolute;left:50%;top:calc(50% + 29vh);transform:translateX(-50%);width:140px;text-align:center;font:700 11px "Segoe UI",sans-serif;color:#cfd6c4;text-shadow:0 1px 2px #000}
+  #breath i{display:block;height:4px;background:rgba(255,255,255,.25);margin-top:3px}
+  #breath i b{display:block;height:100%;background:#8fd0ff;width:100%}
+  #tZin{right:calc(128px + env(safe-area-inset-right));bottom:240px}
+  #tZout{right:calc(190px + env(safe-area-inset-right));bottom:240px}
+  #tBreath{right:calc(40px + env(safe-area-inset-right));bottom:228px}
   #ammo{position:absolute;right:34px;bottom:30px;text-align:right;text-shadow:0 2px 4px #000}
   #ammo .wn{font-size:14px;letter-spacing:2px;color:#cfd6c4;text-transform:uppercase}
   #ammo .n{font-size:46px;font-weight:800;line-height:1}
@@ -324,7 +330,19 @@
   <div id="mapname"></div>
   <div id="feed"></div>
   <div id="vig"></div>
-  <div id="scope" class="hidden"></div>
+  <div id="scope" class="hidden">
+    <svg viewBox="-100 -100 200 200" fill="none">
+      <line x1="-100" y1="0" x2="-14" y2="0" stroke="#000" stroke-width="1.6"/><line x1="14" y1="0" x2="100" y2="0" stroke="#000" stroke-width="1.6"/>
+      <line x1="0" y1="-100" x2="0" y2="-14" stroke="#000" stroke-width="1.6"/><line x1="0" y1="14" x2="0" y2="100" stroke="#000" stroke-width="1.6"/>
+      <line x1="-14" y1="0" x2="14" y2="0" stroke="#000" stroke-width=".35"/><line x1="0" y1="-14" x2="0" y2="14" stroke="#000" stroke-width=".35"/>
+      <g fill="#000"><circle cx="-10" cy="0" r=".7"/><circle cx="-5" cy="0" r=".7"/><circle cx="5" cy="0" r=".7"/><circle cx="10" cy="0" r=".7"/>
+      <circle cx="0" cy="5" r=".7"/><circle cx="0" cy="10" r=".7"/><circle cx="0" cy="-5" r=".7"/><circle cx="0" cy="-10" r=".7"/></g>
+      <line x1="-3" y1="15" x2="3" y2="15" stroke="#000" stroke-width=".5"/><line x1="-2" y1="20" x2="2" y2="20" stroke="#000" stroke-width=".5"/>
+      <circle cx="0" cy="0" r=".55" fill="#ff2a1a"/>
+    </svg>
+    <div id="scopeInfo"><span>ZOOM <b id="zoomV">×4</b></span><span>DIST <b id="distV">—</b></span></div>
+    <div id="breath"><span id="breathT">[Maj] retenir sa respiration</span><i><b id="breathB"></b></i></div>
+  </div>
   <div id="cross"><i class="t"></i><i class="b"></i><i class="l"></i><i class="r"></i></div>
   <div id="hit"><i style="transform:rotate(45deg)"></i><i style="transform:rotate(135deg)"></i><i style="transform:rotate(225deg)"></i><i style="transform:rotate(315deg)"></i></div>
   <div id="dmgind"></div>
@@ -354,6 +372,9 @@
   <div id="joyBase"><div id="joyKnob"></div></div>
   <div class="tb" id="tFire">FEU</div>
   <div class="tb" id="tAds">VISER</div>
+  <div class="tb hidden" id="tZin">ZOOM +</div>
+  <div class="tb hidden" id="tZout">ZOOM −</div>
+  <div class="tb hidden" id="tBreath">SOUFFLE</div>
   <div class="tb" id="tCrouch">ACCR.</div>
   <div class="tb" id="tJump">SAUT</div>
   <div class="tb" id="tReload">RECH.</div>
@@ -417,11 +438,11 @@ saveSettings();
 const WEAPONS = {
   ar:      { name: 'M4A1', type: 'Fusil d’assaut', slot: 'p', auto: true, rpm: 680, mag: 30, reserve: 150, reload: 2.0, spread: 0.022, ads: 0.0025, recoil: 0.011, fov: 55, dmg: 25, range: 300, snd: 'ar' },
   smg:     { name: 'MP5', type: 'Mitraillette', slot: 'p', auto: true, rpm: 850, mag: 32, reserve: 160, reload: 1.8, spread: 0.026, ads: 0.006, recoil: 0.008, fov: 60, dmg: 20, range: 200, snd: 'smg', speed: 1.08 },
-  sniper:  { name: 'L115', type: 'Fusil de précision', slot: 'p', auto: false, rpm: 48, mag: 5, reserve: 25, reload: 2.9, spread: 0.09, ads: 0, recoil: 0.07, fov: 18, scope: true, dmg: 100, range: 400, snd: 'sniper' },
+  sniper:  { name: 'L115', type: 'Fusil de précision', slot: 'p', auto: false, rpm: 48, mag: 5, reserve: 25, reload: 2.9, spread: 0.09, ads: 0, recoil: 0.07, fov: 18, scope: true, zooms: [4, 6, 8, 12], dmg: 100, range: 400, snd: 'sniper' },
   ak:      { name: 'AK-47', type: 'Fusil d’assaut', slot: 'p', auto: true, rpm: 600, mag: 30, reserve: 150, reload: 2.3, spread: 0.026, ads: 0.004, recoil: 0.016, fov: 55, dmg: 31, range: 300, snd: 'ak' },
   shotgun: { name: 'SPAS-12', type: 'Fusil à pompe', slot: 'p', auto: false, rpm: 80, mag: 8, reserve: 32, reload: 2.8, spread: 0.065, ads: 0.045, recoil: 0.05, fov: 65, dmg: 14, pellets: 8, range: 26, snd: 'shotgun' },
   lmg:     { name: 'M249', type: 'Mitrailleuse', slot: 'p', auto: true, rpm: 800, mag: 100, reserve: 200, reload: 4.5, spread: 0.03, ads: 0.006, recoil: 0.012, fov: 58, dmg: 26, range: 300, snd: 'ak', speed: 0.85 },
-  barrett: { name: 'Barrett .50', type: 'Fusil anti-matériel', slot: 'p', auto: false, rpm: 150, mag: 10, reserve: 30, reload: 3.4, spread: 0.1, ads: 0.0005, recoil: 0.11, fov: 15, scope: true, dmg: 110, range: 500, snd: 'barrett', speed: 0.85 },
+  barrett: { name: 'Barrett .50', type: 'Fusil anti-matériel', slot: 'p', auto: false, rpm: 150, mag: 10, reserve: 30, reload: 3.4, spread: 0.1, ads: 0.0005, recoil: 0.11, fov: 15, scope: true, zooms: [4, 8, 12, 16], dmg: 110, range: 500, snd: 'barrett', speed: 0.85 },
   pistol:  { name: 'M9', type: 'Pistolet', slot: 's', auto: false, rpm: 420, mag: 12, reserve: 60, reload: 1.4, spread: 0.02, ads: 0.006, recoil: 0.022, fov: 62, dmg: 34, range: 150, snd: 'pistol', speed: 1.05 },
   deagle:  { name: 'Desert Eagle', type: 'Pistolet lourd', slot: 's', auto: false, rpm: 220, mag: 7, reserve: 35, reload: 1.8, spread: 0.03, ads: 0.008, recoil: 0.05, fov: 60, dmg: 55, range: 200, snd: 'deagle', speed: 1.05 },
   knife:   { name: 'Couteau', type: 'Corps à corps', slot: 'k', melee: true, dmg: 150, speed: 1.1 },
@@ -594,6 +615,7 @@ function nearby(x, z, r) {
 }
 
 // ------------------------------------------------------------------ carte
+let baseFog = [45, 150];
 let mapGroup = null, mapMeshes = [], colliders = [], radarRects = [], snow = null, currentMap = null;
 function clearMap() {
   if (!mapGroup) return;
@@ -605,7 +627,7 @@ function buildMap(m) {
   clearMap(); currentMap = m;
   const th = THEMES[m.theme] || THEMES.desert;
   mapGroup = new THREE.Group(); scene.add(mapGroup);
-  scene.background = new THREE.Color(th.sky); scene.fog.color.set(th.sky); scene.fog.near = th.fog[0] * Q.fogMul; scene.fog.far = th.fog[1] * Q.fogMul; camera.far = scene.fog.far + 10; camera.updateProjectionMatrix();
+  scene.background = new THREE.Color(th.sky); scene.fog.color.set(th.sky); scene.fog.near = th.fog[0] * Q.fogMul; scene.fog.far = th.fog[1] * Q.fogMul; baseFog = [scene.fog.near, scene.fog.far]; camera.far = scene.fog.far + 10; camera.updateProjectionMatrix();
   hemi.color.set(th.hemi[0]); hemi.groundColor.set(th.hemi[1]); hemi.intensity = th.hemi[2];
   sun.color.set(th.sun[0]); sun.intensity = th.sun[1]; sun.position.set(th.sun[2], th.sun[3], th.sun[4]);
   const gt = noiseTex(th.ground[0], th.ground[1], th.ground[2]); gt.repeat.set(40, 40);
@@ -753,6 +775,14 @@ const keys = {};
 let locked = false, inGame = false, mouseHeld = false, adsHeld = false;
 let myId = null, killLimit = 30, timeLeft = 600, matchState = 'play', profile = null;
 let mode = 'ffa', myTeam = 0, teamScores = { 1: 0, 2: 0 }, srvInfo = null;
+const zoomIdx = { sniper: 0, barrett: 0 }; let breath = 1, holdingBreath = false, touchBreath = false, scopeT = 0, distFrame = 0;
+const zoomFov = z => 2 * Math.atan(Math.tan(37.5 * Math.PI / 180) / z) * 180 / Math.PI;
+const scoped = () => { const w = WEAPONS[cur]; return !!(w.scope && adsT > 0.9 && P.alive); };
+function changeZoom(dir) {
+  const w = WEAPONS[cur]; if (!w.zooms) return;
+  const i = Math.max(0, Math.min(w.zooms.length - 1, zoomIdx[cur] + dir));
+  if (i !== zoomIdx[cur]) { zoomIdx[cur] = i; beep(1500 + i * 200, .03, .06, 'sine'); }
+}
 let MAXHP = 150, roomInfo = null, ks = { uav: 0, air: 0 }, uavUntil = 0, protUntil = 0, chatOpen = false;
 const URL_ROOM = (new URLSearchParams(location.search).get('salle') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
 let roomChoice = URL_ROOM ? 'join' : 'pub';
@@ -1277,7 +1307,20 @@ function updateHud(dt) {
   const sp = Math.round(currentSpread() * 900 + 6), ch = E('cross').children;
   if (_sty.get('sp') !== sp) { _sty.set('sp', sp); ch[0].style.top = -(sp + 9) + 'px'; ch[1].style.top = sp + 'px'; ch[2].style.left = -(sp + 9) + 'px'; ch[3].style.left = sp + 'px'; }
   S('cross', 'opacity', (adsT > 0.5 || sprinting || !P.alive) ? '0' : '1');
-  C('scope', 'hidden', !(w.scope && adsT > 0.9 && P.alive));
+  const sc = scoped();
+  C('scope', 'hidden', !sc);
+  if (sc) {
+    T('zoomV', '×' + (w.zooms ? w.zooms[zoomIdx[cur]] : 4));
+    if (++distFrame % 4 === 0) {
+      const dir = new THREE.Vector3(); camera.getWorldDirection(dir); ray.set(camera.position, dir); ray.far = 500;
+      const h = ray.intersectObjects(hitTargets(), false);
+      T('distV', h.length ? `${Math.round(h[0].distance)} m${h[0].object.userData.id ? ' ◉' : ''}` : '—');
+      S('distV', 'color', h.length && h[0].object.userData.id ? '#ff5a4e' : '#ffd04a');
+    }
+    S('breathB', 'width', Math.round(breath * 100) + '%');
+    T('breathT', breath <= 0 ? 'À bout de souffle…' : holdingBreath ? 'Souffle retenu' : (IS_TOUCH ? 'SOUFFLE pour stabiliser' : '[Maj] retenir sa respiration'));
+  }
+  if (IS_TOUCH) { C('tZin', 'hidden', !(sc && w.zooms)); C('tZout', 'hidden', !(sc && w.zooms)); C('tBreath', 'hidden', !sc); }
   if (hitTimer > 0) { hitTimer -= dt; if (hitTimer <= 0) $('hit').style.opacity = 0; }
   if (notifTimer > 0) { notifTimer -= dt; if (notifTimer <= 0) $('notif').style.opacity = 0; }
   if (mode === 'ffa' || !myTeam) {
@@ -1470,7 +1513,9 @@ function handle(m) {
       }
       if (m.killer === myId && m.victim !== myId) {
         streak++; showHit(true);
-        notif(m.head ? 'TIR À LA TÊTE' : 'ÉLIMINATION', `${nameOf(m.victim)}${streak >= 2 ? ` · série de ${streak}` : ''}`);
+        const rv = remotes.get(m.victim), dist = rv ? Math.round(rv.root.position.distanceTo(P.pos)) : 0;
+        const snipe = (m.w === 'sniper' || m.w === 'barrett') && dist > 0;
+        notif(m.head ? 'TIR À LA TÊTE' : snipe ? 'TIR DE PRÉCISION' : 'ÉLIMINATION', `${nameOf(m.victim)}${snipe ? ` · ${dist} m` : ''}${streak >= 2 ? ` · série de ${streak}` : ''}`);
       }
       break;
     }
@@ -1534,7 +1579,18 @@ function updatePlayer(dt) {
   if (P.onGround && hs > 0.5) bobT += dt * hs * 1.5;
   const bob = Math.sin(bobT * 2) * 0.035 * Math.min(1, hs / 5) * (1 - adsT * 0.8), sh = shake * 0.06;
   camera.position.set(P.pos.x, P.pos.y + P.eye + bob, P.pos.z);
-  camera.rotation.set(P.pitch + (Math.random() - .5) * sh, P.yaw + (Math.random() - .5) * sh, 0);
+  // balancement de la lunette (retiens ta respiration pour le stabiliser)
+  const w = WEAPONS[cur];
+  holdingBreath = (keys.ShiftLeft || keys.ShiftRight || touchBreath) && w.scope && adsT > 0.5 && breath > 0;
+  if (holdingBreath) breath = Math.max(0, breath - dt / 4); else breath = Math.min(1, breath + dt / (breath <= 0 ? 6 : 3));
+  scopeT += dt;
+  let swayA = 0;
+  if (w.scope && adsT > 0.5) {
+    swayA = 0.0035 * (P.crouch ? 0.55 : 1) * (hs > 1 ? 2.2 : 1) * (holdingBreath ? 0.12 : 1) * (breath <= 0 ? 1.8 : 1) * (IS_TOUCH ? 0.6 : 1);
+    swayA *= Math.min(1, (WEAPONS[cur].zooms ? WEAPONS[cur].zooms[zoomIdx[cur]] : 4) / 8 + 0.5);
+  }
+  const swX = Math.sin(scopeT * 1.1) * swayA + Math.sin(scopeT * 2.3) * swayA * 0.3, swY = Math.cos(scopeT * 0.8) * swayA * 0.8;
+  camera.rotation.set(P.pitch + swY + (Math.random() - .5) * sh, P.yaw + swX + (Math.random() - .5) * sh, 0);
 }
 function updateWeapon(dt) {
   const w = WEAPONS[cur], g = guns[cur], knife = guns.knife; if (!g) return;
@@ -1548,7 +1604,13 @@ function updateWeapon(dt) {
   switchT = Math.max(0, switchT - dt); meleeT = Math.max(0, meleeT - dt);
   const adsTarget = adsHeld && !w.melee && !sprinting && !reloading && switchT <= 0 && meleeT <= 0 ? 1 : 0;
   adsT += Math.sign(adsTarget - adsT) * Math.min(Math.abs(adsTarget - adsT), dt / 0.16);
-  camera.fov = 75 + ((w.fov || 75) - 75) * adsT; camera.updateProjectionMatrix();
+  const tFov = w.zooms ? zoomFov(w.zooms[zoomIdx[cur]]) : (w.fov || 75);
+  const nf = 75 + (tFov - 75) * adsT;
+  if (Math.abs(nf - camera.fov) > 0.01) { camera.fov = nf; }
+  // la vue porte plus loin dans la lunette
+  const fogF = baseFog[1] * (1 + (w.scope ? 1.1 : 0.25) * adsT), fogN = baseFog[0] * (1 + (w.scope ? 1.5 : 0.2) * adsT);
+  if (Math.abs(scene.fog.far - fogF) > 0.5) { scene.fog.far = fogF; scene.fog.near = fogN; camera.far = fogF + 10; }
+  camera.updateProjectionMatrix();
   kick = Math.max(0, kick - dt * 12);
   if (flashTimer > 0) { flashTimer -= dt; if (flashTimer <= 0) for (const k in guns) guns[k].userData.flash.visible = false; }
   sway.lerp(mouseD.multiplyScalar(-0.00025), Math.min(1, dt * 10)); mouseD.set(0, 0);
@@ -1642,7 +1704,7 @@ $('pause').addEventListener('click', e => { if (e.target.id === 'pause' || e.tar
 addEventListener('mousemove', e => {
   if (!locked || !inGame) return;
   const w = WEAPONS[cur];
-  const s = 0.0022 * settings.sens * (1 - adsT * (w.scope ? 0.75 : 0.35));
+  const s = 0.0022 * settings.sens * (w.scope ? (1 - adsT) + adsT * Math.max(0.06, camera.fov / 75 * 1.15) : (1 - adsT * 0.35));
   P.yaw -= e.movementX * s; P.pitch = Math.max(-1.5, Math.min(1.5, P.pitch - e.movementY * s));
   mouseD.x += e.movementX; mouseD.y -= e.movementY;
 });
@@ -1655,6 +1717,7 @@ addEventListener('mouseup', e => { if (e.button === 0) mouseHeld = false; if (e.
 addEventListener('contextmenu', e => e.preventDefault());
 addEventListener('wheel', e => {
   if (!locked || !inGame || !P.alive) return;
+  if (WEAPONS[cur].zooms && adsT > 0.5) { changeZoom(e.deltaY < 0 ? 1 : -1); return; }
   const o = slotOrder(), i = o.indexOf(cur); switchWeapon(o[(i + (e.deltaY > 0 ? 1 : o.length - 1)) % o.length]);
 });
 addEventListener('keydown', e => {
@@ -1669,6 +1732,8 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyG') throwNade();
   if (e.code === 'KeyV') melee();
   if (e.code === 'Digit4') useKs('uav');
+  if (['Equal', 'NumpadAdd', 'BracketRight'].includes(e.code)) changeZoom(1);
+  if (['Minus', 'Digit6', 'NumpadSubtract', 'BracketLeft'].includes(e.code)) changeZoom(-1);
   if (e.code === 'Digit5') useKs('air');
   const o = slotOrder();
   if (e.code === 'Digit1') switchWeapon(o[0]);
@@ -1783,7 +1848,7 @@ menuMode.set({ mode: 'ffa', bots: 6, skill: 'normal' }); pauseMode.set({ mode: '
 // ------------------------------------------------------------------ commandes tactiles
 const touch = { jx: 0, jy: 0, crouch: false, jumpUntil: 0, joyId: null, lookId: null, fireId: null, ox: 0, oy: 0, lx: 0, ly: 0 };
 function touchLook(dx, dy) {
-  const w = WEAPONS[cur], s = 0.0048 * settings.sens * (1 - adsT * (w.scope ? 0.75 : 0.4));
+  const w = WEAPONS[cur], s = 0.0048 * settings.sens * (w.scope ? (1 - adsT) + adsT * Math.max(0.06, camera.fov / 75 * 1.15) : (1 - adsT * 0.4));
   P.yaw -= dx * s; P.pitch = Math.max(-1.5, Math.min(1.5, P.pitch - dy * s));
   mouseD.x += dx; mouseD.y -= dy;
 }
@@ -1813,6 +1878,10 @@ if (IS_TOUCH) {
     const b = $('board'); if (b.classList.contains('hidden')) { renderBoard($('boardBody'), [...scores.values()].sort((a, c) => c.k - a.k || a.d - c.d)); b.classList.remove('hidden'); } else b.classList.add('hidden');
   });
   tbtn('tChat', () => openChat());
+  tbtn('tZin', () => changeZoom(1));
+  tbtn('tZout', () => changeZoom(-1));
+  $('tBreath').addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); touchBreath = true; $('tBreath').classList.add('on'); }, { passive: false });
+  $('tBreath').addEventListener('touchend', e => { e.preventDefault(); touchBreath = false; $('tBreath').classList.remove('on'); }, { passive: false });
   tbtn('tUav', () => { if (canAct()) useKs('uav'); });
   tbtn('tAir', () => { if (canAct()) useKs('air'); });
   tbtn('tPause', () => { locked = false; mouseHeld = adsHeld = false; touch.jx = touch.jy = 0; $('pause').classList.remove('hidden'); });

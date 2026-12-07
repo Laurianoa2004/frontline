@@ -68,6 +68,10 @@ devient l'hôte. La salle se ferme quand tout le monde est parti. 10 joueurs max
     Les coéquipiers ne sont pas touchés.
 - **Ravitaillements** : chaque soldat éliminé laisse une caisse verte (25 s). Passe dessus : +50 PV,
   munitions et grenades rechargées.
+- **Snipe amélioré** : le L115 est disponible dès le niveau 1. Dans la lunette, **molette** (ou **+ / −**) pour zoomer
+  (L115 : ×4, ×6, ×8, ×12 · Barrett : ×4 à ×16), télémètre (distance en mètres, en rouge sur un ennemi),
+  **Maj** pour retenir sa respiration et stabiliser la visée (4 s, puis récupération), vue qui porte plus loin.
+  Sur téléphone : boutons **ZOOM + / ZOOM −** et **SOUFFLE**.
 - **Chat** : **T** ou **Entrée** pour écrire, **Entrée** pour envoyer (bouton 💬 sur téléphone).
 - **Classement mondial** : onglet **Profil**, les 10 meilleurs joueurs.
 - Nouveaux défis : *Soutien aérien* et *Récupérateur*.
@@ -126,8 +130,7 @@ les collisions ne testent que les obstacles proches, et l'interface ne se redess
 
 | Niveau | Arme |
 |---|---|
-| 1 | M4A1, MP5, M9, couteau |
-| 3 | L115 (sniper) |
+| 1 | M4A1, MP5, L115 (sniper), M9, couteau |
 | 5 | AK-47 |
 | 7 | SPAS-12 (fusil à pompe) |
 | 10 | Desert Eagle |
