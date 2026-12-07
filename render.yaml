@@ -3,6 +3,7 @@ services:
     name: frontline
     runtime: python
     plan: free
+    region: frankfurt
     buildCommand: pip install -r requirements.txt
     startCommand: python server.py
     healthCheckPath: /health
