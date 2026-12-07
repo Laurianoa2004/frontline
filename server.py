@@ -124,13 +124,29 @@ class Store:
     def __init__(self):
         self.lock = threading.Lock()
         self.pg = None
+        self.url = None
+        self.kind = "sqlite"
         if DATABASE_URL:
             import psycopg  # pip install "psycopg[binary]"
-            self.pg = psycopg.connect(DATABASE_URL, autocommit=True)
+            urls = [DATABASE_URL]
+            # Supabase : le pooler peut être sur aws-0 ou aws-1 selon le projet
+            for a, b in (("aws-0-", "aws-1-"), ("aws-1-", "aws-0-")):
+                if a in DATABASE_URL and "pooler.supabase.com" in DATABASE_URL:
+                    urls.append(DATABASE_URL.replace(a, b))
+            for u in urls:
+                try:
+                    self.pg = psycopg.connect(u, autocommit=True, connect_timeout=10)
+                    self.url, self.kind = u, "postgres"
+                    print("  Profils : base PostgreSQL", u.split("@")[-1].split("/")[0])
+                    break
+                except Exception as e:
+                    print("  Connexion PostgreSQL impossible (" + u.split("@")[-1].split("/")[0] + ") :", str(e).strip()[:160])
+        if self.pg:
             self.ph = "%s"
             self.db = self.pg
-            print("  Profils : base PostgreSQL (DATABASE_URL)")
         else:
+            if DATABASE_URL:
+                print("  -> repli sur SQLite (progression non conservée aux redémarrages)")
             os.makedirs(DATA_DIR, exist_ok=True)
             self.db = sqlite3.connect(os.path.join(DATA_DIR, "frontline.db"), check_same_thread=False)
             self.ph = "?"
@@ -151,7 +167,7 @@ class Store:
                     if not self.pg or attempt == 2:
                         raise
                     import psycopg  # connexion coupée : on se reconnecte une fois
-                    self.db = self.pg = psycopg.connect(DATABASE_URL, autocommit=True)
+                    self.db = self.pg = psycopg.connect(self.url, autocommit=True, connect_timeout=10)
 
     def load(self, token):
         rows = self.exec("SELECT name, xp, data FROM profiles WHERE token = ?", (token,))
@@ -1120,7 +1136,8 @@ async def index(request):
 
 
 async def health(request):
-    return web.json_response({"ok": True, "players": sum(1 for p in players.values() if not p.is_bot), "map": CUR["name"]})
+    return web.json_response({"ok": True, "players": sum(1 for p in players.values() if not p.is_bot), "map": CUR["name"],
+                              "db": STORE.kind if STORE else "?"})
 
 
 async def on_startup(app):
