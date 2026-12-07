@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: frontline
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: python server.py
+    healthCheckPath: /health
+    envVars:
+      - key: BOTS
+        value: "5"
+      - key: BOT_SKILL
+        value: "1.0"
+      - key: DATABASE_URL
+        sync: false

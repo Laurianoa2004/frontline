@@ -1,0 +1,146 @@
+# FRONT LINE v4 — FPS multijoueur en ligne (PC et téléphone)
+
+Match à mort en 3D dans le navigateur, avec 4 univers, 30 niveaux, des défis, 10 armes à débloquer et des bots.
+
+## 1. Jouer sur ton PC
+
+1. Installe Python 3.9+ : https://www.python.org/downloads/ (coche **« Add Python to PATH »**).
+2. Double-clique sur **`lancer.bat`**. Le navigateur s'ouvre sur `http://localhost:8080`.
+3. Amis sur le même Wi-Fi : envoie-leur l'adresse `http://192.168.x.x:8080` affichée dans la fenêtre noire.
+
+Ta progression (niveau, défis, armes) est enregistrée dans `frontline.db`, à côté du serveur.
+Chaque navigateur a son propre profil, mémorisé automatiquement.
+
+## 2. Mettre le jeu en ligne (amis chez eux, n'importe où)
+
+Le jeu a besoin d'un **serveur qui reste allumé et qui accepte les WebSockets**.
+Vercel et Netlify ne conviennent pas : ils ne gardent pas de connexion ouverte.
+La solution la plus simple, et gratuite, est **Render**.
+
+### Étape A — Mettre le code sur GitHub
+Crée un dépôt (par exemple `frontline`) sur ton compte GitHub et envoie-y tout le dossier
+(`server.py`, `static/`, `requirements.txt`, `render.yaml`…).
+
+### Étape B — Créer une base de données gratuite pour les profils (recommandé)
+Sur Render gratuit, les fichiers sont effacés à chaque redémarrage, donc `frontline.db` serait perdu.
+1. Crée un projet gratuit sur https://supabase.com.
+2. Va dans **Connect** et copie la chaîne de connexion **Session pooler**
+   (elle commence par `postgresql://postgres.xxxx:MOT_DE_PASSE@...`).
+
+### Étape C — Déployer sur Render
+1. Crée un compte sur https://render.com et connecte ton GitHub.
+2. Clique sur **New → Blueprint** et choisis ton dépôt : Render lit `render.yaml` tout seul.
+3. Quand il demande `DATABASE_URL`, colle la chaîne de Supabase.
+4. Au bout de 2 à 3 minutes, tu obtiens une adresse du type **`https://frontline-xxxx.onrender.com`**.
+
+**C'est ce lien que tu envoies à tes amis** : ils l'ouvrent dans Chrome, Edge ou Firefox, chez eux, et vous jouez ensemble.
+
+### À savoir sur l'offre gratuite de Render
+- Le serveur **s'endort après 15 minutes sans joueur**. La première personne qui ouvre le lien
+  attend environ 30 secondes à 1 minute ; le menu indique « nouvel essai… » puis se connecte tout seul.
+- Pendant une partie, le serveur reste éveillé.
+- Pour un serveur toujours allumé : offre Starter de Render (payante), Railway ou un petit VPS.
+- Choisis une région proche (Frankfurt) pour une meilleure latence en France.
+
+## 3. Modes de jeu
+
+| Mode | Principe |
+|---|---|
+| **Chacun pour soi** | Tout le monde contre tout le monde. Premier à 30 éliminations. Des bots complètent la partie. |
+| **Équipe contre l'IA** | Tous les joueurs ensemble (équipe bleue) contre des robots (équipe rouge). Tu choisis le **nombre d'ennemis** (2 à 12) et la **difficulté** : Facile, Normal, Difficile, Vétéran. |
+| **Équipe contre équipe** | Les joueurs sont répartis en deux équipes (bleue, rouge), complétées par des bots si vous êtes peu nombreux. |
+
+En équipe : première équipe à **50 éliminations** (ou meilleur score après 10 min), **pas de tir ami**,
+les noms des coéquipiers restent visibles à travers les murs et ils apparaissent en bleu sur le radar.
+
+**Choisir le mode** :
+- dans le menu, onglet **Jouer → Mode de jeu**, avant de rejoindre ;
+- en pleine partie : **Échap** (ou **II** sur téléphone) → **Mode de jeu** → **Lancer ce mode**.
+  La manche redémarre sur le même univers pour tout le serveur.
+
+Nouveaux défis : **Frères d'armes** (gagner des manches en équipe) et **Chasseur de robots** (éliminer des bots).
+Bonus d'XP en équipe : victoire d'équipe +500, meilleur joueur de l'équipe +200.
+
+## 4. Jouer sur téléphone
+
+Ouvre le lien du jeu dans Chrome (Android) ou Safari (iPhone), puis **tourne le téléphone en mode paysage**.
+Les commandes tactiles s'affichent automatiquement :
+- **Pouce gauche** : le joystick apparaît là où tu poses le doigt. Pousse-le à fond vers l'avant pour sprinter.
+- **Pouce droit** : glisse sur la moitié droite de l'écran pour viser. Tu peux aussi glisser en gardant le doigt sur **FEU**.
+- **Boutons** : FEU, VISER (appui = active/désactive), SAUT, ACCR., RECH., GREN., COUT., ARME (change d'arme).
+- **☰** affiche le classement, **II** met en pause et permet de changer d'équipement.
+
+Téléphones et ordinateurs jouent ensemble sur le même serveur.
+
+## 5. Fluidité et réglages graphiques
+
+Dans le menu **Jouer → Graphismes** :
+- **Auto** (par défaut) : le jeu détecte l'appareil. Les téléphones et petits PC passent en **Bas**.
+- **Bas** : sans ombres, éclairage simplifié, moins de décor et de particules, brouillard plus proche.
+- **Moyen** : ombres légères.
+- **Élevé** : ombres douces, anticrénelage, tout le décor.
+
+La **résolution s'adapte toute seule** : si les images par seconde passent sous 45, le jeu baisse un peu la
+résolution, puis la remonte quand ça va mieux. Coche **« Afficher les FPS »** pour voir les images par seconde.
+
+Optimisations internes : toute la carte est fusionnée en une quinzaine de blocs au lieu de 250 à 370 objets,
+les soldats en 3 pièces au lieu de 14, les particules et traçantes en un seul objet chacun,
+les collisions ne testent que les obstacles proches, et l'interface ne se redessine que quand elle change.
+
+## 6. Progression
+
+- **XP** : élimination +100, tir à la tête +50, couteau +50, grenade +25, longue distance (40 m+) +50,
+  séries de 3/5/10/15 éliminations (+150/+300/+600/+1000), fin de manche +100, victoire +500.
+- **30 niveaux et 13 grades**, de Recrue à Général.
+- **Armes débloquées par niveau** :
+
+| Niveau | Arme |
+|---|---|
+| 1 | M4A1, MP5, M9, couteau |
+| 3 | L115 (sniper) |
+| 5 | AK-47 |
+| 7 | SPAS-12 (fusil à pompe) |
+| 10 | Desert Eagle |
+| 13 | M249 (mitrailleuse) |
+| 18 | Barrett .50 |
+
+- **Camouflages de maîtrise** par arme : Forêt (25 éliminations), Urbain (75), Or (150).
+- **13 défis à 3 paliers** (I, II, III) : Tueur, Tireur d'élite, Inarrêtable, Longue portée, Artificier,
+  Lame silencieuse, Champion, Globe-trotter… Chaque palier rapporte 250, 750 puis 2 000 XP.
+
+## 7. Univers (rotation à chaque manche)
+1. **Base du désert** : bâtiments en ruine, tour de sniper, conteneurs.
+2. **Ville en ruine** : rues, immeubles à deux sorties, voitures, au crépuscule.
+3. **Station arctique** : neige qui tombe, station centrale, cuves, blocs de glace.
+4. **Temple de la jungle** : temple à étages (saute de palier en palier), ruines, forêt dense.
+
+## 8. Commandes (clavier/souris)
+
+| Touche | Action |
+|---|---|
+| ZQSD / WASD | Se déplacer |
+| Clic gauche / droit | Tirer / viser |
+| Maj · Espace · C | Sprinter · sauter · s'accroupir |
+| R · G · V | Recharger · grenade · coup de couteau |
+| 1 / 2 / 3, molette | Arme principale / secondaire / couteau |
+| Tab | Classement |
+| Échap | Pause, changement d'équipement, sensibilité |
+
+## 9. Réglages du serveur (variables d'environnement)
+
+| Variable | Effet | Défaut |
+|---|---|---|
+| `BOTS` | nombre de combattants visé, complété par des bots (`0` = aucun) | 5 |
+| `BOT_SKILL` | précision des bots : 0.5 facile, 1 normal, 1.5 difficile | 1.0 |
+| `KILL_LIMIT` | éliminations pour gagner (chacun pour soi) | 30 |
+| `TEAM_KILL_LIMIT` | éliminations d'équipe pour gagner | 50 |
+| `MODE` | mode au démarrage : `ffa`, `coop`, `tdm` | ffa |
+| `MATCH_TIME` | durée d'une manche (secondes) | 600 |
+| `DATABASE_URL` | base PostgreSQL pour les profils (Supabase…) | SQLite local |
+| `UNLOCK_ALL` | `1` = toutes les armes débloquées (tests) | — |
+
+Sous Windows, pour tester avec toutes les armes :
+```
+set UNLOCK_ALL=1
+python server.py
+```
