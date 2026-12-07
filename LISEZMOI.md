@@ -1,4 +1,6 @@
-# FRONT LINE v4 — FPS multijoueur en ligne (PC et téléphone)
+# FRONT LINE v5 — FPS multijoueur en ligne (PC et téléphone)
+
+**Jouer en ligne : https://frontline-f87l.onrender.com**
 
 Match à mort en 3D dans le navigateur, avec 4 univers, 30 niveaux, des défis, 10 armes à débloquer et des bots.
 
@@ -42,7 +44,35 @@ Sur Render gratuit, les fichiers sont effacés à chaque redémarrage, donc `fro
 - Pour un serveur toujours allumé : offre Starter de Render (payante), Railway ou un petit VPS.
 - Choisis une région proche (Frankfurt) pour une meilleure latence en France.
 
-## 3. Modes de jeu
+## 3. Salles privées : jouer entre amis
+
+Dans le menu **Jouer → Salle** :
+- **Publique** : tu rejoins la partie ouverte à tous.
+- **Créer ma salle** : choisis le mode (par défaut *Équipe contre l'IA*), le nombre de robots et la difficulté,
+  puis clique sur **Créer ma salle**. Tu reçois un **code à 5 lettres** (ex. `JTYZ5`).
+- **Code ami** : entre le code reçu pour rejoindre la salle d'un ami.
+
+Pour inviter : **Échap** (ou **II** sur téléphone) → **Copier le lien** ou **Partager**.
+Le lien ressemble à `https://frontline-f87l.onrender.com/?salle=JTYZ5` : en l'ouvrant, ton ami arrive
+directement sur la bonne salle. Seul l'**hôte** (le créateur) peut changer le mode. S'il part, un autre joueur
+devient l'hôte. La salle se ferme quand tout le monde est parti. 10 joueurs maximum par salle.
+
+## 4. Nouveautés de combat
+
+- **Plus résistant** : 150 points de vie, régénération après 3 s, protection de 2,5 s à la réapparition.
+  Les robots visent moins bien et font moins de dégâts.
+- **Séries d'éliminations** (sans mourir) :
+  - 3 éliminations → **Drone espion** (touche **4**) : tous les ennemis apparaissent sur le radar pendant 20 s,
+    pour toute ton équipe.
+  - 5 éliminations → **Frappe aérienne** (touche **5**) : vise un endroit, 3 explosions tombent 2,5 s plus tard.
+    Les coéquipiers ne sont pas touchés.
+- **Ravitaillements** : chaque soldat éliminé laisse une caisse verte (25 s). Passe dessus : +50 PV,
+  munitions et grenades rechargées.
+- **Chat** : **T** ou **Entrée** pour écrire, **Entrée** pour envoyer (bouton 💬 sur téléphone).
+- **Classement mondial** : onglet **Profil**, les 10 meilleurs joueurs.
+- Nouveaux défis : *Soutien aérien* et *Récupérateur*.
+
+## 5. Modes de jeu
 
 | Mode | Principe |
 |---|---|
@@ -61,7 +91,7 @@ les noms des coéquipiers restent visibles à travers les murs et ils apparaisse
 Nouveaux défis : **Frères d'armes** (gagner des manches en équipe) et **Chasseur de robots** (éliminer des bots).
 Bonus d'XP en équipe : victoire d'équipe +500, meilleur joueur de l'équipe +200.
 
-## 4. Jouer sur téléphone
+## 6. Jouer sur téléphone
 
 Ouvre le lien du jeu dans Chrome (Android) ou Safari (iPhone), puis **tourne le téléphone en mode paysage**.
 Les commandes tactiles s'affichent automatiquement :
@@ -72,7 +102,7 @@ Les commandes tactiles s'affichent automatiquement :
 
 Téléphones et ordinateurs jouent ensemble sur le même serveur.
 
-## 5. Fluidité et réglages graphiques
+## 7. Fluidité et réglages graphiques
 
 Dans le menu **Jouer → Graphismes** :
 - **Auto** (par défaut) : le jeu détecte l'appareil. Les téléphones et petits PC passent en **Bas**.
@@ -87,7 +117,7 @@ Optimisations internes : toute la carte est fusionnée en une quinzaine de blocs
 les soldats en 3 pièces au lieu de 14, les particules et traçantes en un seul objet chacun,
 les collisions ne testent que les obstacles proches, et l'interface ne se redessine que quand elle change.
 
-## 6. Progression
+## 8. Progression
 
 - **XP** : élimination +100, tir à la tête +50, couteau +50, grenade +25, longue distance (40 m+) +50,
   séries de 3/5/10/15 éliminations (+150/+300/+600/+1000), fin de manche +100, victoire +500.
@@ -108,13 +138,13 @@ les collisions ne testent que les obstacles proches, et l'interface ne se redess
 - **13 défis à 3 paliers** (I, II, III) : Tueur, Tireur d'élite, Inarrêtable, Longue portée, Artificier,
   Lame silencieuse, Champion, Globe-trotter… Chaque palier rapporte 250, 750 puis 2 000 XP.
 
-## 7. Univers (rotation à chaque manche)
+## 9. Univers (rotation à chaque manche)
 1. **Base du désert** : bâtiments en ruine, tour de sniper, conteneurs.
 2. **Ville en ruine** : rues, immeubles à deux sorties, voitures, au crépuscule.
 3. **Station arctique** : neige qui tombe, station centrale, cuves, blocs de glace.
 4. **Temple de la jungle** : temple à étages (saute de palier en palier), ruines, forêt dense.
 
-## 8. Commandes (clavier/souris)
+## 10. Commandes (clavier/souris)
 
 | Touche | Action |
 |---|---|
@@ -122,11 +152,13 @@ les collisions ne testent que les obstacles proches, et l'interface ne se redess
 | Clic gauche / droit | Tirer / viser |
 | Maj · Espace · C | Sprinter · sauter · s'accroupir |
 | R · G · V | Recharger · grenade · coup de couteau |
+| 4 · 5 | Drone espion · frappe aérienne (si disponibles) |
+| T ou Entrée | Écrire dans le chat |
 | 1 / 2 / 3, molette | Arme principale / secondaire / couteau |
 | Tab | Classement |
 | Échap | Pause, changement d'équipement, sensibilité |
 
-## 9. Réglages du serveur (variables d'environnement)
+## 11. Réglages du serveur (variables d'environnement)
 
 | Variable | Effet | Défaut |
 |---|---|---|
@@ -137,6 +169,8 @@ les collisions ne testent que les obstacles proches, et l'interface ne se redess
 | `MODE` | mode au démarrage : `ffa`, `coop`, `tdm` | ffa |
 | `MATCH_TIME` | durée d'une manche (secondes) | 600 |
 | `DATABASE_URL` | base PostgreSQL pour les profils (Supabase…) | SQLite local |
+| `MAX_HP` | points de vie des soldats | 150 |
+| `BOT_DMG` | multiplicateur des dégâts des robots | 0.6 |
 | `UNLOCK_ALL` | `1` = toutes les armes débloquées (tests) | — |
 
 Sous Windows, pour tester avec toutes les armes :

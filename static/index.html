@@ -83,7 +83,7 @@
 
   body.ingame{touch-action:none}
   .chk{display:flex;align-items:center;gap:8px;text-transform:none;letter-spacing:0;font-size:13px;color:#cfd6c4}
-  #fps{position:absolute;left:20px;top:194px;font-size:11px;color:#9f9;text-shadow:0 1px 2px #000;font-family:monospace}
+  #fps{position:absolute;left:20px;top:214px;font-size:11px;color:#9f9;text-shadow:0 1px 2px #000;font-family:monospace}
   /* ---------- commandes tactiles ---------- */
   #touch{position:fixed;inset:0;z-index:12;pointer-events:none}
   #touch>*{pointer-events:auto}
@@ -150,6 +150,32 @@
   #score .me.t1,#score .lead.t1{border-color:#4f8bff}
   #score .me.t2,#score .lead.t2{border-color:#ff5a4e}
   #srvInfo{font-size:12.5px;color:#cfd6c4;background:#141a11;border:1px solid #2c3726;padding:8px 10px;margin-bottom:6px}
+  .roomOpts{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-bottom:8px}
+  .roomOpts button{background:#141a11;border:1px solid #33402b;color:#cfd6c4;padding:9px 4px;font-weight:800;font-size:12px;letter-spacing:.5px;cursor:pointer}
+  .roomOpts button.on{border-color:#d8a031;color:#fff;background:#262a17}
+  #codeIn{text-transform:uppercase;letter-spacing:4px;font-weight:800}
+  #inviteBox{background:#141a11;border:1px solid #d8a031;padding:12px;margin:12px 0 4px;text-align:center}
+  #inviteBox .code{font-size:34px;font-weight:900;letter-spacing:8px;color:#ffd04a}
+  #inviteBox .lnk{font-size:12px;color:#aab5a0;word-break:break-all;margin:4px 0 8px}
+  .btn2{background:#d8a031;color:#151a12;border:0;font-weight:900;padding:9px 14px;cursor:pointer;margin:2px;font-size:13px;letter-spacing:1px}
+  #roomBadge{position:absolute;left:18px;top:196px;font-size:11px;letter-spacing:1px;color:#ffd04a;text-shadow:0 1px 3px #000;font-weight:800}
+  #prot{position:absolute;left:50%;top:38%;transform:translateX(-50%);font-weight:900;letter-spacing:3px;color:#8fd0ff;text-shadow:0 2px 4px #000}
+  #ksHud{position:absolute;right:34px;bottom:150px;text-align:right;font-size:13px;font-weight:800;letter-spacing:1px;text-shadow:0 1px 3px #000}
+  #ksHud .ready{color:#ffd04a}
+  #ksHud .prog{color:#9aa58b;font-weight:600}
+  #chatbox{position:absolute;left:20px;bottom:92px;width:min(420px,60vw);display:flex;flex-direction:column;gap:2px}
+  #chatbox div{font-size:13px;background:rgba(0,0,0,.42);padding:3px 8px;text-shadow:0 1px 2px #000;transition:opacity .8s;word-wrap:break-word}
+  #chatbox b{margin-right:6px}
+  #chatIn{position:absolute;left:20px;bottom:60px;width:min(420px,70vw);padding:8px 10px;background:rgba(0,0,0,.75);border:1px solid #d8a031;color:#fff;font-size:15px;outline:none;pointer-events:auto}
+  #airMark{position:absolute;inset:0;border:6px solid rgba(255,60,40,.0);pointer-events:none}
+  .top10 td{padding:5px 8px}
+  body.touch #roomBadge{top:120px;left:12px}
+  body.touch #ksHud{right:auto;left:50%;transform:translateX(-50%);bottom:104px;text-align:center}
+  body.touch #chatbox{bottom:auto;top:150px;left:12px;width:45vw}
+  body.touch #chatbox div{font-size:11px}
+  #tUav{right:calc(270px + env(safe-area-inset-right));bottom:24px;background:rgba(216,160,49,.5)}
+  #tAir{right:calc(270px + env(safe-area-inset-right));bottom:94px;background:rgba(216,80,49,.55)}
+  #tChat{right:calc(110px + env(safe-area-inset-right));top:10px}
   /* ---------- HUD ---------- */
   #hud{position:fixed;inset:0;pointer-events:none;z-index:10}
   #cross{position:absolute;left:50%;top:50%;width:0;height:0}
@@ -221,7 +247,7 @@
   #end .win{font-size:32px;font-weight:900;margin-bottom:12px;text-align:center}
   #end .nx{text-align:center;color:#aaa;margin-top:12px;font-size:13px}
   #pause{position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.55);pointer-events:auto;cursor:pointer}
-  #pause .panel{width:min(440px,92vw);background:rgba(18,22,17,.95);border:1px solid #4a5a3c;padding:26px 30px;cursor:default}
+  #pause .panel{max-height:94vh;overflow:auto;width:min(440px,92vw);background:rgba(18,22,17,.95);border:1px solid #4a5a3c;padding:26px 30px;cursor:default}
   #pause h2{letter-spacing:5px;margin-bottom:6px;text-align:center}
   #msg{position:absolute;left:50%;top:40%;transform:translateX(-50%);font-size:20px;font-weight:700;text-shadow:0 2px 4px #000}
 </style>
@@ -257,13 +283,17 @@
           <div id="status">Connexion au serveur…</div>
         </div>
         <div>
-          <h4>Partie</h4>
+          <h4>Salle</h4>
+          <div class="roomOpts"><button id="roPub" class="on">Publique</button><button id="roNew">Créer ma salle</button><button id="roJoin">Code ami</button></div>
+          <input type="text" id="codeIn" maxlength="5" placeholder="CODE" class="hidden">
           <div id="srvInfo">Connexion…</div>
+          <div id="modeWrap">
           <label>Mode de jeu</label>
           <select id="mSel"><option value="ffa">Chacun pour soi</option><option value="coop">Équipe contre l'IA</option><option value="tdm">Équipe contre équipe</option></select>
           <div id="mCoop"><label>Ennemis IA : <span id="mNbV">6</span></label><input type="range" id="mNb" min="2" max="12" step="1" value="6">
           <label>Difficulté des robots</label><select id="mSk"><option value="facile">Facile</option><option value="normal">Normal</option><option value="difficile">Difficile</option><option value="veteran">Vétéran</option></select></div>
           <div class="hint" id="mDesc" style="margin-top:6px"></div>
+          </div>
           <h4 style="margin-top:14px">Univers en rotation</h4>
           <div class="maps"><span>🏜 Base du désert</span><span>🏙 Ville en ruine</span><span>❄ Station arctique</span><span>🌴 Temple de la jungle</span></div>
           <h4 style="margin-top:16px" class="keysT">Commandes</h4>
@@ -284,7 +314,7 @@
       <p class="hint">Monte de niveau pour débloquer de nouvelles armes. Les camouflages de maîtrise se gagnent avec les éliminations : <b style="color:#7d9a5a">Forêt</b> (25), <b style="color:#b8bcc0">Urbain</b> (75), <b style="color:#e8b830">Or</b> (150).</p>
     </div>
     <div class="tab hidden" id="tab-defis"><div id="chList"></div></div>
-    <div class="tab hidden" id="tab-profil"><div id="statGrid" class="stats"></div><h4>Grades</h4><div id="rankList"></div></div>
+    <div class="tab hidden" id="tab-profil"><div id="statGrid" class="stats"></div><h4>Classement mondial</h4><table class="top10"><thead><tr><th>#</th><th>Joueur</th><th>Niveau</th><th>Élim.</th><th>Victoires</th></tr></thead><tbody id="topBody"><tr><td colspan="5" class="hint">Chargement…</td></tr></tbody></table><h4 style="margin-top:16px">Grades</h4><div id="rankList"></div></div>
   </div>
 </div>
 
@@ -305,6 +335,11 @@
   <div id="reloadHint" class="hidden">RECHARGER [R]</div>
   <div id="hudlvl"></div>
   <div id="hplbl">SANTÉ</div>
+  <div id="roomBadge"></div>
+  <div id="prot" class="hidden">🛡 PROTÉGÉ</div>
+  <div id="ksHud"></div>
+  <div id="chatbox"></div>
+  <input type="text" id="chatIn" class="hidden" maxlength="120" placeholder="Message (Entrée pour envoyer, Échap pour annuler)">
   <div id="hpbar"><div id="hpfill"></div></div>
   <div id="ammo"><div class="wn" id="aName"></div><div class="n"><span id="aMag">30</span> <small>/ <span id="aRes">120</span></small></div><div class="g" id="aNade"></div><div id="slots"></div></div>
   <div id="death" class="hidden"><div class="a">ÉLIMINÉ</div><div class="b" id="deathBy"></div><div class="c" id="deathT"></div></div>
@@ -327,12 +362,23 @@
   <div class="tb" id="tSwap">ARME</div>
   <div class="tb sm" id="tBoard">☰</div>
   <div class="tb sm" id="tPause">II</div>
+  <div class="tb sm" id="tChat">💬</div>
+  <div class="tb hidden" id="tUav">DRONE</div>
+  <div class="tb hidden" id="tAir">FRAPPE</div>
 </div>
 <div id="rotate"><div>📱</div>Tourne ton téléphone en mode paysage</div>
 
 <div id="pause" class="hidden"><div class="panel">
   <h2>PAUSE</h2>
   <div class="hint" id="pauseHint" style="text-align:center">Clique ou appuie sur « Reprendre » pour continuer.</div>
+  <div id="inviteBox" class="hidden">
+    <div class="hint">Code de ta salle : envoie-le à tes amis</div>
+    <div class="code" id="invCode"></div>
+    <div class="lnk" id="invLink"></div>
+    <button class="btn2" id="invCopy">Copier le lien</button><button class="btn2" id="invShare">Partager</button>
+    <div class="hint" id="invHost" style="margin-top:6px"></div>
+  </div>
+
   <label>Arme principale</label><select id="selP"></select>
   <label>Arme secondaire</label><select id="selS"></select>
   <div class="hint" style="margin-top:6px">Le changement d'équipement s'applique à ta prochaine réapparition.</div>
@@ -707,6 +753,10 @@ const keys = {};
 let locked = false, inGame = false, mouseHeld = false, adsHeld = false;
 let myId = null, killLimit = 30, timeLeft = 600, matchState = 'play', profile = null;
 let mode = 'ffa', myTeam = 0, teamScores = { 1: 0, 2: 0 }, srvInfo = null;
+let MAXHP = 150, roomInfo = null, ks = { uav: 0, air: 0 }, uavUntil = 0, protUntil = 0, chatOpen = false;
+const URL_ROOM = (new URLSearchParams(location.search).get('salle') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
+let roomChoice = URL_ROOM ? 'join' : 'pub';
+const inviteLink = code => `${location.origin}/?salle=${code}`;
 const TEAMC = { 1: '#4f8bff', 2: '#ff5a4e' }, TEAM_UNI = { 1: '#3d74d6', 2: '#c8402e' };
 const teamLabel = t => mode === 'coop' ? (t === 1 ? 'Alliés' : 'Robots IA') : (t === 1 ? 'Bleus' : 'Rouges');
 const MODE_DESC = {
@@ -714,8 +764,11 @@ const MODE_DESC = {
   coop: 'Tous les joueurs dans la même équipe (bleue) contre des robots (rouges). Première équipe à 50 éliminations. Pas de tir ami.',
   tdm: 'Les joueurs sont répartis en deux équipes (bleue et rouge), complétées par des bots. Première équipe à 50 éliminations. Pas de tir ami.',
 };
+let curBots = 6, curSkill = 'normal';
 function applyMode(m) {
   if (m.mode) mode = m.mode;
+  if (m.bots) curBots = m.bots;
+  if (m.skill) curSkill = m.skill;
   if (m.kl) killLimit = m.kl;
   if (m.ts) teamScores = { 1: +m.ts['1'] || 0, 2: +m.ts['2'] || 0 };
 }
@@ -1020,12 +1073,36 @@ function updateNades(dt) {
     if (n.t >= 2.3) { explode(n); scene.remove(n.m); nades.splice(i, 1); }
   }
 }
+function boomFx(at, big = 1) {
+  burst(at, 'fire', 18 * big, 9 * big, 0.25 * big, 0.35, 3 * big); burst(at, 'smoke', 14 * big, 4 * big, 0.6 * big, 1.3, 1.5); burst(at, 'dust', 16 * big, 10 * big, 0.12, 0.8, 5);
+  flashLight.position.copy(at); flashLight.intensity = 120 * big;
+  const s = spatial(at); bang('boom', Math.min(1.4, s.vol * 1.6 * big), s.pan);
+  const dMe = camera.position.distanceTo(at); if (dMe < 18 * big) shake = Math.max(shake, (1 - dMe / (18 * big)) * 1.2);
+}
+const drops = new Map();
+const dropGeo = new THREE.BoxGeometry(0.5, 0.35, 0.5), dropMat = new THREE.MeshBasicMaterial({ color: 0x5dff7a }), dropCross = new THREE.MeshBasicMaterial({ color: 0xffffff });
+function addDrop(id, p) {
+  const g = new THREE.Group(); const b = new THREE.Mesh(dropGeo, dropMat); g.add(b);
+  const c1 = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.06, 0.1), dropCross); c1.position.y = 0.18; g.add(c1);
+  const c2 = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.06, 0.34), dropCross); c2.position.y = 0.18; g.add(c2);
+  g.position.set(p[0], p[1] + 0.4, p[2]); scene.add(g); drops.set(id, g);
+}
+function removeDrop(id) { const g = drops.get(id); if (g) { scene.remove(g); drops.delete(id); } }
+const airMarks = [];
+const markMat = new THREE.MeshBasicMaterial({ color: 0xff3020, transparent: true, opacity: .55, depthWrite: false });
+function addAirMark(p, delay, mine) {
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(.35, .35, 40, 8, 1, true), markMat); m.position.set(p[0], 20, p[1]); scene.add(m);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(7.4, 8, 32), markMat); ring.rotation.x = -Math.PI / 2; ring.position.set(p[0], 0.08, p[1]); scene.add(ring);
+  airMarks.push({ m, ring, until: now + delay + 1.2 });
+  for (let i = 0; i < 4; i++) setTimeout(() => beep(mine ? 700 : 950, .18, .12, 'sawtooth'), i * 500);
+}
+function updateDropsMarks(dt) {
+  for (const g of drops.values()) { g.rotation.y += dt * 2; g.children[0].position.y = Math.sin(now * 3) * .08; }
+  for (let i = airMarks.length - 1; i >= 0; i--) { const a = airMarks[i]; if (now > a.until) { scene.remove(a.m); scene.remove(a.ring); a.m.geometry.dispose(); a.ring.geometry.dispose(); airMarks.splice(i, 1); } }
+}
 function explode(n) {
   const at = n.pos.clone().add(new THREE.Vector3(0, 0.15, 0));
-  burst(at, 'fire', 18, 9, 0.25, 0.35, 3); burst(at, 'smoke', 14, 4, 0.6, 1.3, 1.5); burst(at, 'dust', 16, 10, 0.12, 0.8, 5);
-  flashLight.position.copy(at); flashLight.intensity = 120;
-  const s = spatial(at); bang('boom', Math.min(1.3, s.vol * 1.6), s.pan);
-  const dMe = camera.position.distanceTo(at); if (dMe < 18) shake = Math.max(shake, (1 - dMe / 18) * 1.2);
+  boomFx(at);
   if (n.owner !== myId) return;
   const R = 7, targets = [];
   if (P.alive) targets.push({ id: myId, c: P.pos.clone().add(new THREE.Vector3(0, 0.9, 0)) });
@@ -1130,7 +1207,7 @@ function notif(a, b = '') { $('notif').innerHTML = `<div class="a">${esc(a)}</di
 function msg(t) { $('msg').textContent = t; }
 function xpPopup(events) {
   for (const [label, xp] of events) {
-    const d = document.createElement('div'); d.innerHTML = `+${xp}<span>${esc(label)}</span>`; $('xpfeed').appendChild(d);
+    const d = document.createElement('div'); d.innerHTML = xp ? `+${xp}<span>${esc(label)}</span>` : `<span style="color:#7dff9a">${esc(label)}</span>`; $('xpfeed').appendChild(d);
     setTimeout(() => { d.style.opacity = 0; d.style.transform = 'translateY(-10px)'; }, 2200); setTimeout(() => d.remove(), 2900);
   }
 }
@@ -1167,6 +1244,7 @@ function drawRadar() {
   g.fillStyle = 'rgba(170,190,160,.35)';
   for (const c of radarRects) { g.fillRect((c.minX - P.pos.x) * sc, (c.minZ - P.pos.z) * sc, c.w * sc, c.d * sc); }
   for (const r of remotes.values()) {
+    if (now < uavUntil && r.alive && !r.mate) { g.fillStyle = '#ff3b30'; g.beginPath(); g.arc((r.root.position.x - P.pos.x) * sc, (r.root.position.z - P.pos.z) * sc, 4.5, 0, 7); g.fill(); continue; }
     if (r.mate && r.alive) { g.fillStyle = '#5f9bff'; g.beginPath(); g.arc((r.root.position.x - P.pos.x) * sc, (r.root.position.z - P.pos.z) * sc, 4, 0, 7); g.fill(); continue; }
     if (!r.alive || now - r.lastShot > 2.5) continue;
     g.fillStyle = `rgba(255,60,50,${1 - (now - r.lastShot) / 2.5})`; g.beginPath(); g.arc((r.root.position.x - P.pos.x) * sc, (r.root.position.z - P.pos.z) * sc, 4.5, 0, 7); g.fill();
@@ -1190,8 +1268,12 @@ function updateHud(dt) {
   T('aNade', 'GRENADES ' + '●'.repeat(grenades) + '○'.repeat(2 - grenades));
   H('slots', slotOrder().map((k, i) => k === cur ? `<b>${i + 1} ${esc(WEAPONS[k].name)}</b>` : `${i + 1} ${esc(WEAPONS[k].name)}`).join(' · '));
   C('reloadHint', 'hidden', !(P.alive && st && st.mag <= Math.ceil(w.mag * 0.25) && !reloading && st.reserve > 0));
-  S('hpfill', 'width', Math.round(P.hp) + '%'); S('hpfill', 'background', P.hp < 35 ? '#ff5a4e' : '#e8e8e8');
-  S('vig', 'opacity', P.alive ? (Math.max(0, (70 - P.hp) / 70)).toFixed(2) : '0');
+  S('hpfill', 'width', Math.round(P.hp / MAXHP * 100) + '%'); S('hpfill', 'background', P.hp < MAXHP * .3 ? '#ff5a4e' : '#e8e8e8'); T('hplbl', `SANTÉ ${Math.ceil(P.hp)}`);
+  C('prot', 'hidden', !(P.alive && now < protUntil));
+  const ksTxt = (ks.uav ? `<div class="ready">[4] DRONE ESPION ×${ks.uav}</div>` : '') + (ks.air ? `<div class="ready">[5] FRAPPE AÉRIENNE ×${ks.air}</div>` : '') +
+    (streak < 5 ? `<div class="prog">Série ${streak} · ${streak < 3 ? 'drone à 3' : 'frappe à 5'}</div>` : '') + (now < uavUntil ? `<div class="ready">📡 DRONE ACTIF ${Math.ceil(uavUntil - now)} s</div>` : '');
+  H('ksHud', ksTxt);
+  S('vig', 'opacity', P.alive ? (Math.max(0, (MAXHP * .7 - P.hp) / (MAXHP * .7))).toFixed(2) : '0');
   const sp = Math.round(currentSpread() * 900 + 6), ch = E('cross').children;
   if (_sty.get('sp') !== sp) { _sty.set('sp', sp); ch[0].style.top = -(sp + 9) + 'px'; ch[1].style.top = sp + 'px'; ch[2].style.left = -(sp + 9) + 'px'; ch[3].style.left = sp + 'px'; }
   S('cross', 'opacity', (adsT > 0.5 || sprinting || !P.alive) ? '0' : '1');
@@ -1270,7 +1352,7 @@ let ws = null, sendAcc = 0;
 function send(m) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); }
 function connect() {
   ws = new WebSocket(WS_URL);
-  ws.onopen = () => { send({ t: 'hello', token: settings.token }); $('status').textContent = ''; };
+  ws.onopen = () => { send({ t: 'hello', token: settings.token, room: URL_ROOM || undefined }); $('status').textContent = ''; };
   ws.onmessage = e => { try { handle(JSON.parse(e.data)); } catch (err) { console.error(err); } };
   ws.onclose = () => {
     if (inGame) msg('Connexion perdue — recharge la page (F5)');
@@ -1283,14 +1365,60 @@ function handle(m) {
     case 'profile': profile = m; renderProfile(); if (!inGame) $('playBtn').disabled = false; break;
     case 'welcome':
       myId = m.id; timeLeft = m.tl; matchState = m.state; applyMode(m); myTeam = m.team || 0;
+      if (m.maxHp) MAXHP = m.maxHp; roomInfo = m.room || null; ks = { uav: 0, air: 0 };
       buildMap(m.map);
       for (const p of m.players) addRemote(p);
       startGame();
+      syncModeUI(); renderRoom();
+      if (roomInfo?.private && roomInfo.host === myId) setTimeout(() => toast('', 'SALLE CRÉÉE', `Code : ${roomInfo.code}`, IS_TOUCH ? 'Bouton II pour copier le lien d’invitation' : 'Échap pour copier le lien d’invitation'), 800);
+      else if (roomInfo?.private) setTimeout(() => toast('', 'SALLE PRIVÉE', `Bienvenue dans la salle ${roomInfo.code}`, ''), 800);
       if (pendingMode) send(pendingMode);
       pendingMode = null;
       if (mode !== 'ffa') setTimeout(() => notif(MODE_NAMES[mode].toUpperCase(), myTeam ? `Tu es dans l'équipe ${teamLabel(myTeam)}` : ''), 1200);
       break;
-    case 'server': srvInfo = m; applyMode(m); renderServerInfo(); break;
+    case 'server': srvInfo = { ...(srvInfo || {}), ...m }; if (m.maxHp) MAXHP = m.maxHp; renderServerInfo(); break;
+    case 'roomcheck': srvInfo = { ...(srvInfo || {}), roomcheck: m }; renderServerInfo(); break;
+    case 'top':
+      $('topBody').innerHTML = m.list.length ? m.list.map((x, i) => `<tr><td>${i + 1}</td><td>${esc(x.name)}</td><td>${x.level} · ${esc(x.rank)}</td><td>${x.kills}</td><td>${x.wins}</td></tr>`).join('') : '<tr><td colspan="5" class="hint">Personne encore… sois le premier !</td></tr>';
+      break;
+    case 'joinerr': $('status').textContent = m.msg; $('playBtn').disabled = false; try { document.exitPointerLock?.(); } catch (e) {} break;
+    case 'room': roomInfo = m.room; renderRoom(); break;
+    case 'chat': {
+      const col = colorOf(m.id);
+      chatLine(`<b style="color:${esc(col)}">${esc(m.name)}</b>${esc(m.text)}`);
+      if (m.id !== myId) beep(1200, .05, .06, 'sine');
+      break;
+    }
+    case 'ks':
+      ks = m.ks;
+      if (m.earned === 'uav') { toast('', 'SÉRIE DE 3', 'Drone espion disponible', IS_TOUCH ? 'Bouton DRONE' : 'Appuie sur 4'); fanfare(); }
+      if (m.earned === 'air') { toast('', 'SÉRIE DE 5', 'Frappe aérienne disponible', IS_TOUCH ? 'Vise un endroit puis bouton FRAPPE' : 'Vise un endroit puis appuie sur 5'); fanfare(); }
+      $('tUav').classList.toggle('hidden', !ks.uav); $('tAir').classList.toggle('hidden', !ks.air);
+      break;
+    case 'uav': {
+      const mine = m.owner === myId || (mode !== 'ffa' && m.team && m.team === myTeam);
+      if (mine) { uavUntil = now + m.dur; toast('', 'DRONE ESPION', 'Ennemis visibles sur le radar', `${m.dur} secondes`); }
+      else toast('', '⚠ DRONE ENNEMI', 'Tu es repéré sur leur radar', '');
+      break;
+    }
+    case 'air': {
+      const mine = m.owner === myId || (mode !== 'ffa' && teamOf(m.owner) === myTeam);
+      addAirMark(m.p, m.delay, mine);
+      if (!mine && Math.hypot(m.p[0] - P.pos.x, m.p[1] - P.pos.z) < 20) toast('', '⚠ FRAPPE AÉRIENNE', 'Mets-toi à couvert !', '');
+      else if (m.owner === myId) toast('', 'FRAPPE AÉRIENNE', 'En approche…', '');
+      break;
+    }
+    case 'blast': boomFx(new THREE.Vector3().fromArray(m.p), 1.4); break;
+    case 'drop': addDrop(m.id, m.p); break;
+    case 'dropgone': removeDrop(m.id); break;
+    case 'pick':
+      removeDrop(m.id);
+      if (m.by === myId) {
+        for (const k in ammo) ammo[k].reserve = Math.max(ammo[k].reserve, WEAPONS[k].reserve);
+        grenades = 2; beep(880, .08, .12, 'triangle'); setTimeout(() => beep(1320, .1, .12, 'triangle'), 90);
+        xpPopup([['Ravitaillement : +50 PV, munitions', 0]]);
+      }
+      break;
     case 'teams': applyMode(m); setTeams(m.teams); break;
     case 'toast': toast('', m.k, m.v, m.s); fanfare(); syncModeUI(); break;
     case 'full': $('status').textContent = 'Le serveur est plein (12 joueurs max).'; $('playBtn').disabled = false; break;
@@ -1311,7 +1439,7 @@ function handle(m) {
       break;
     case 'spawn':
       if (m.id === myId) {
-        P.pos.fromArray(m.p); P.vel.set(0, 0, 0); P.yaw = m.ry; P.pitch = 0; P.hp = 100; P.alive = true; P.crouch = false; P.eye = 1.65;
+        P.pos.fromArray(m.p); P.vel.set(0, 0, 0); P.yaw = m.ry; P.pitch = 0; P.hp = MAXHP; P.alive = true; protUntil = now + (m.prot || 0); P.crouch = false; P.eye = 1.65;
         equip(); streak = 0; $('death').classList.add('hidden');
       } else {
         const r = remotes.get(m.id); if (!r) break;
@@ -1364,7 +1492,9 @@ function handle(m) {
       $('end').classList.remove('hidden');
       break;
     case 'start':
-      matchState = 'play'; timeLeft = m.tl; $('end').classList.add('hidden');
+      matchState = 'play'; timeLeft = m.tl; $('end').classList.add('hidden'); ks = { uav: 0, air: 0 }; uavUntil = 0;
+      $('tUav').classList.add('hidden'); $('tAir').classList.add('hidden');
+      for (const id of [...drops.keys()]) removeDrop(id);
       for (const r of remotes.values()) { r.alive = false; r.root.visible = false; }
       for (const n of nades) scene.remove(n.m); nades.length = 0;
       applyMode(m);
@@ -1474,7 +1604,7 @@ function loop() {
   const t = performance.now(), raw = (t - last) / 1000; const dt = Math.min(raw, 0.05); last = t; now = t / 1000;
   adaptResolution(raw);
   if (inGame) {
-    updatePlayer(dt); updateWeapon(dt); updateRemotes(dt); updateNades(dt); updateFx(dt); updateSnow(dt); updateHud(dt);
+    updatePlayer(dt); updateWeapon(dt); updateRemotes(dt); updateNades(dt); updateFx(dt); updateDropsMarks(dt); updateSnow(dt); updateHud(dt);
     sendAcc += dt;
     if (sendAcc > 0.05 && P.alive) {
       sendAcc = 0;
@@ -1528,7 +1658,8 @@ addEventListener('wheel', e => {
   const o = slotOrder(), i = o.indexOf(cur); switchWeapon(o[(i + (e.deltaY > 0 ? 1 : o.length - 1)) % o.length]);
 });
 addEventListener('keydown', e => {
-  if (!inGame) return;
+  if (!inGame || chatOpen) return;
+  if ((e.code === 'KeyT' || e.code === 'Enter') && locked) { e.preventDefault(); openChat(); return; }
   if (e.code === 'Tab') { e.preventDefault(); renderBoard($('boardBody'), [...scores.values()].sort((a, b) => b.k - a.k || a.d - b.d)); $('boardTitle').textContent = `CLASSEMENT · ${currentMap?.name || ''}`; $('board').classList.remove('hidden'); return; }
   if (!locked) return;
   if (['Space', 'ControlLeft'].includes(e.code)) e.preventDefault();
@@ -1537,6 +1668,8 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyR') startReload();
   if (e.code === 'KeyG') throwNade();
   if (e.code === 'KeyV') melee();
+  if (e.code === 'Digit4') useKs('uav');
+  if (e.code === 'Digit5') useKs('air');
   const o = slotOrder();
   if (e.code === 'Digit1') switchWeapon(o[0]);
   if (e.code === 'Digit2') switchWeapon(o[1]);
@@ -1544,6 +1677,71 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => { keys[e.code] = false; if (e.code === 'Tab') $('board').classList.add('hidden'); });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; mouseHeld = adsHeld = false; });
+
+// ------------------------------------------------------------------ séries, chat, salle
+function useKs(k) {
+  if (!P.alive || !ks[k] || matchState !== 'play') return;
+  if (k === 'uav') { send({ t: 'ks', k }); return; }
+  const dir = new THREE.Vector3(); camera.getWorldDirection(dir);
+  ray.set(camera.position, dir); ray.far = 160;
+  const h = ray.intersectObjects(mapMeshes, false);
+  const pt = h.length ? h[0].point : camera.position.clone().addScaledVector(dir, 60);
+  send({ t: 'ks', k, p: [+pt.x.toFixed(2), +pt.z.toFixed(2)] });
+}
+function chatLine(html) {
+  const box = $('chatbox'), d = document.createElement('div'); d.innerHTML = html; box.appendChild(d);
+  while (box.children.length > 7) box.firstChild.remove();
+  setTimeout(() => { d.style.opacity = 0; setTimeout(() => d.remove(), 900); }, 9000);
+}
+function openChat() {
+  if (!inGame || chatOpen) return;
+  chatOpen = true; for (const k in keys) keys[k] = false; mouseHeld = false;
+  const i = $('chatIn'); i.classList.remove('hidden'); i.value = ''; setTimeout(() => i.focus(), 0);
+}
+function closeChat(sendIt) {
+  const i = $('chatIn'), txt = i.value.trim();
+  if (sendIt && txt) send({ t: 'chat', text: txt });
+  chatOpen = false; i.blur(); i.classList.add('hidden');
+}
+$('chatIn').addEventListener('keydown', e => {
+  e.stopPropagation();
+  if (e.key === 'Enter') { e.preventDefault(); closeChat(true); }
+  else if (e.key === 'Escape') { e.preventDefault(); closeChat(false); }
+});
+function renderRoom() {
+  const r = roomInfo, box = $('inviteBox');
+  if (!r || !r.private) { box.classList.add('hidden'); T('roomBadge', ''); return; }
+  box.classList.remove('hidden');
+  $('invCode').textContent = r.code; $('invLink').textContent = inviteLink(r.code);
+  $('invHost').textContent = r.host === myId ? "Tu es l'hôte : toi seul peux changer le mode." : `Hôte : ${r.hostName || '?'} · seul l'hôte peut changer le mode.`;
+  T('roomBadge', `SALLE ${r.code} · ${r.humans} joueur(s)`);
+  const isHost = r.host === myId;
+  for (const id of ['pSel', 'pNb', 'pSk', 'pModeBtn']) $(id).disabled = !isHost;
+  try { history.replaceState(null, '', '/?salle=' + r.code); } catch (e) {}
+}
+async function copyInvite() {
+  const link = inviteLink(roomInfo.code);
+  try { await navigator.clipboard.writeText(link); toast('', 'LIEN COPIÉ', roomInfo.code, 'Colle-le dans WhatsApp, Snap, Discord…'); }
+  catch (e) { const t = document.createElement('textarea'); t.value = link; document.body.appendChild(t); t.select(); try { document.execCommand('copy'); toast('', 'LIEN COPIÉ', roomInfo.code, ''); } catch (e2) {} t.remove(); }
+}
+$('invCopy').onclick = e => { e.stopPropagation(); copyInvite(); };
+$('invShare').onclick = async e => {
+  e.stopPropagation();
+  const link = inviteLink(roomInfo.code), text = `Rejoins ma salle FRONT LINE ! Code : ${roomInfo.code}`;
+  if (navigator.share) { try { await navigator.share({ title: 'FRONT LINE', text, url: link }); } catch (err) {} } else copyInvite();
+};
+function setRoomChoice(c) {
+  roomChoice = c;
+  for (const [id, v] of [['roPub', 'pub'], ['roNew', 'new'], ['roJoin', 'join']]) $(id).classList.toggle('on', v === c);
+  $('codeIn').classList.toggle('hidden', c !== 'join');
+  $('modeWrap').style.display = c === 'join' ? 'none' : '';
+  if (c === 'new') { if ($('mSel').value === 'ffa') { $('mSel').value = 'coop'; $('mSel').onchange(); } $('playBtn').textContent = 'Créer ma salle'; }
+  else $('playBtn').textContent = c === 'join' ? 'Rejoindre la salle' : 'Rejoindre le combat';
+  renderServerInfo();
+}
+$('roPub').onclick = () => setRoomChoice('pub'); $('roNew').onclick = () => setRoomChoice('new'); $('roJoin').onclick = () => setRoomChoice('join');
+$('codeIn').value = URL_ROOM;
+$('codeIn').oninput = () => { $('codeIn').value = $('codeIn').value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5); };
 
 // ------------------------------------------------------------------ choix du mode de jeu
 const MODE_NAMES = { ffa: 'Chacun pour soi', coop: "Équipe contre l'IA", tdm: 'Équipe contre équipe' };
@@ -1562,11 +1760,22 @@ function modeUI(pre) {
   return { get: () => ({ t: 'mode', mode: sel.value, bots: +nb.value, skill: sk.value }), set: (m) => { sel.value = m.mode; nb.value = m.bots || 6; sk.value = m.skill || 'normal'; upd(); } };
 }
 const menuMode = modeUI('m'), pauseMode = modeUI('p');
-function syncModeUI() { const m = { mode, bots: srvInfo?.bots, skill: srvInfo?.skill }; pauseMode.set(m); }
+const _mUpd = $('mSel').onchange;
+function syncModeUI() { pauseMode.set({ mode, bots: curBots, skill: curSkill }); }
 function renderServerInfo() {
   if (!srvInfo) return;
-  $('srvInfo').innerHTML = `Sur le serveur : <b>${srvInfo.players}</b> joueur(s) · <b>${esc(srvInfo.modeName)}</b> · ${esc(srvInfo.map)}`;
-  menuMode.set(srvInfo); pauseMode.set(srvInfo);
+  if (roomChoice === 'pub') {
+    $('srvInfo').innerHTML = `Partie publique : <b>${srvInfo.players}</b> joueur(s) · <b>${esc(srvInfo.modeName)}</b> · ${esc(srvInfo.map)}`;
+    menuMode.set(srvInfo);
+  } else if (roomChoice === 'new') {
+    $('srvInfo').innerHTML = `Une salle privée rien que pour toi et tes amis : tu reçois un <b>code</b> et un <b>lien</b> à leur envoyer. Choisis le mode ci-dessous.`;
+  } else {
+    const rc = srvInfo.roomcheck;
+    $('srvInfo').innerHTML = rc && rc.code === $('codeIn').value
+      ? (rc.ok ? `✅ Salle <b>${esc(rc.code)}</b> trouvée · ${rc.humans} joueur(s) · ${esc(rc.modeName)}` : `❌ La salle <b>${esc(rc.code)}</b> n'existe plus. Demande un nouveau lien.`)
+      : 'Entre le code à 5 caractères reçu de ton ami.';
+  }
+  if (!inGame) pauseMode.set(srvInfo);
 }
 $('pModeBtn').onclick = () => { send(pauseMode.get()); lock(); };
 menuMode.set({ mode: 'ffa', bots: 6, skill: 'normal' }); pauseMode.set({ mode: 'ffa', bots: 6, skill: 'normal' });
@@ -1603,6 +1812,9 @@ if (IS_TOUCH) {
   tbtn('tBoard', () => {
     const b = $('board'); if (b.classList.contains('hidden')) { renderBoard($('boardBody'), [...scores.values()].sort((a, c) => c.k - a.k || a.d - c.d)); b.classList.remove('hidden'); } else b.classList.add('hidden');
   });
+  tbtn('tChat', () => openChat());
+  tbtn('tUav', () => { if (canAct()) useKs('uav'); });
+  tbtn('tAir', () => { if (canAct()) useKs('air'); });
   tbtn('tPause', () => { locked = false; mouseHeld = adsHeld = false; touch.jx = touch.jy = 0; $('pause').classList.remove('hidden'); });
   addEventListener('touchmove', e => {
     if (!inGame) return;
@@ -1653,13 +1865,22 @@ function play() {
   $('playBtn').disabled = true; $('status').textContent = 'Déploiement…';
   lock();
   const want = menuMode.get();
-  if (!srvInfo || want.mode !== srvInfo.mode || (want.mode === 'coop' && (want.bots !== srvInfo.bots || want.skill !== srvInfo.skill))) pendingMode = want;
-  send({ t: 'join', name: settings.name, color: settings.color });
+  const base = { t: 'join', name: settings.name, color: settings.color };
+  if (roomChoice === 'new') send({ ...base, create: { mode: want.mode, bots: want.bots, skill: want.skill } });
+  else if (roomChoice === 'join') {
+    const code = $('codeIn').value.trim();
+    if (code.length !== 5) { $('status').textContent = 'Entre un code à 5 caractères.'; $('playBtn').disabled = false; return; }
+    send({ ...base, room: code });
+  } else {
+    if (!srvInfo || want.mode !== srvInfo.mode || (want.mode === 'coop' && (want.bots !== srvInfo.bots || want.skill !== srvInfo.skill))) pendingMode = want;
+    send(base);
+  }
 }
 $('playBtn').onclick = play;
 $('nameIn').addEventListener('keydown', e => { if (e.key === 'Enter') play(); });
 
 if (location.hash === '#debug') window.__fl = { P, remotes, fire, melee, throwNade, setAds: v => adsHeld = v, setLocked: v => locked = v, sw: switchWeapon, get cur() { return cur; }, get profile() { return profile; }, eq: (p, s) => { profile.loadout = { p, s }; equip(); }, pdbg: () => { const out = []; for (let i = 0; i < PMAX; i++) if (pLife[i] > 0) out.push([i, +pSize[i].toFixed(2), +pPos[i*3+1].toFixed(1), pGrav[i]]); return { active: out.length, big: out.filter(o => o[1] > .4) }; }, lockScale: () => { Q.scaleMin = rScale; }, get q() { return QLEVEL; }, get info() { return { calls: renderer.info.render.calls, tris: renderer.info.render.triangles }; } };
+setRoomChoice(roomChoice);
 connect();
 loop();
 </script>

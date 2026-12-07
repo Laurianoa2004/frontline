@@ -14,6 +14,8 @@ Variables d'environnement (toutes facultatives) :
                 sinon fichier SQLite frontline.db à côté du serveur
   DATA_DIR      dossier du fichier SQLite
   UNLOCK_ALL=1  débloque toutes les armes (pour tester)
+  MAX_HP        points de vie des soldats (150)
+  BOT_DMG       multiplicateur des dégâts des bots (0.6)
 """
 import asyncio
 import json
@@ -45,7 +47,7 @@ MAX_ENTITIES = 16  # humains + bots
 UNLOCK_ALL = os.environ.get("UNLOCK_ALL") == "1"
 DATABASE_URL = os.environ.get("DATABASE_URL", "")
 RESPAWN_DELAY = 3.5
-SPAWN_PROTECTION = 1.5
+SPAWN_PROTECTION = 2.5
 MAX_PLAYERS = 12
 TICK = 1 / 20
 
@@ -87,6 +89,8 @@ CHALLENGES = [
     ("matches", "Vétéran", "Termine {n} manches", "matches", [3, 15, 50]),
     ("teamwins", "Frères d'armes", "Gagne {n} manches en équipe", "team_wins", [1, 5, 20]),
     ("bots", "Chasseur de robots", "Élimine {n} bots [IA]", "bot_kills", [25, 100, 400]),
+    ("streaks", "Soutien aérien", "Appelle {n} frappes aériennes", "airstrikes", [1, 10, 40]),
+    ("drops", "Récupérateur", "Ramasse {n} ravitaillements", "pickups", [5, 30, 120]),
     ("maps", "Globe-trotter", "Joue sur {n} univers différents", "maps_played", [2, 3, 4]),
 ]
 CAMOS = [(25, "foret", "Forêt"), (75, "urbain", "Urbain"), (150, "or", "Or")]
@@ -115,7 +119,7 @@ def rank_name(lvl):
 def default_data():
     return {"stats": {"kills": 0, "deaths": 0, "headshots": 0, "best_streak": 0, "long_kills": 0,
                       "sniper_kills": 0, "pistol_kills": 0, "nade_kills": 0, "knife_kills": 0,
-                      "wins": 0, "matches": 0, "maps": [], "wkills": {}, "team_wins": 0, "bot_kills": 0},
+                      "wins": 0, "matches": 0, "maps": [], "wkills": {}, "team_wins": 0, "bot_kills": 0, "airstrikes": 0, "pickups": 0},
             "ch": {}, "loadout": {"p": "ar", "s": "pistol"}}
 
 
@@ -172,6 +176,19 @@ class Store:
     def load(self, token):
         rows = self.exec("SELECT name, xp, data FROM profiles WHERE token = ?", (token,))
         return rows[0] if rows else None
+
+    def top(self, n=10):
+        rows = self.exec("SELECT name, xp, data FROM profiles WHERE xp > 0 ORDER BY xp DESC LIMIT ?", (n,))
+        out = []
+        for name, xp, data in rows:
+            try:
+                st = json.loads(data or "{}").get("stats", {})
+            except ValueError:
+                st = {}
+            lvl = level_info(int(xp or 0))[0]
+            out.append({"name": name or "Soldat", "xp": int(xp or 0), "level": lvl, "rank": rank_name(lvl),
+                        "kills": st.get("kills", 0), "wins": st.get("wins", 0)})
+        return out
 
     def save(self, token, name, xp, data):
         self.exec("INSERT INTO profiles (token, name, xp, data, updated) VALUES (?, ?, ?, ?, ?) "
@@ -464,7 +481,16 @@ def seg_blocked(a, b, solid):
     return False
 
 
-# ================================================================ état de jeu
+# ================================================================ état de jeu (une partie par salle)
+MAX_HP = int(os.environ.get("MAX_HP", 150))
+BOT_DMG = float(os.environ.get("BOT_DMG", 0.6))
+REGEN_DELAY, REGEN_RATE = 3.0, 55.0
+MAX_ROOMS, ROOM_MAX_HUMANS = 30, 10
+CODE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
+STREAKS = {3: "uav", 5: "air"}
+UAV_TIME, AIR_DELAY, AIR_RADIUS = 20, 2.5, 8.0
+
+
 class Player:
     def __init__(self, pid, ws, name, color, profile=None, bot=False):
         self.id, self.ws, self.name, self.color, self.profile, self.is_bot = pid, ws, name, color, profile, bot
@@ -472,7 +498,7 @@ class Player:
         self.ry = self.rx = 0.0
         self.c = 0
         self.w = "ar"
-        self.hp = 100.0
+        self.hp = float(MAX_HP)
         self.alive = False
         self.k = self.d = self.streak = 0
         self.last_dmg = 0.0
@@ -481,6 +507,9 @@ class Player:
         self.prot_until = 0.0
         self.brain = None
         self.team = 0
+        self.room = None
+        self.ks = {"uav": 0, "air": 0}
+        self.last_chat = 0.0
 
     def info(self):
         return {"id": self.id, "name": self.name, "color": self.color, "alive": self.alive,
@@ -492,27 +521,60 @@ def enemies_of(a, b):
     return a.id != b.id and (a.team == 0 or a.team != b.team)
 
 
-players = {}
-nades = {}
-active_tokens = set()
+class Room:
+    def __init__(self, code, private, mode="ffa", bots=6, skill_key="normal"):
+        self.code, self.private, self.host = code, private, None
+        self.players, self.nades, self.drops, self.airs, self.uav = {}, {}, {}, [], {}
+        self.i = random.randrange(len(MAPS)) if private else 0
+        self.cur = MAPDEFS[MAPS[self.i]]
+        self.match = {"state": "play", "end_at": time.monotonic() + MATCH_TIME, "restart_at": 0.0,
+                      "mode": mode if mode in MODES else "ffa", "bots": max(1, min(12, bots)),
+                      "skill": skill_key if skill_key in SKILLS else "normal", "ts": {1: 0, 2: 0}}
+        self.drop_id = 0
+
+    @property
+    def humans(self):
+        return [p for p in self.players.values() if not p.is_bot]
+
+    def skill(self):
+        return SKILLS.get(self.match["skill"], 1.0) * BOT_SKILL
+
+    def kill_limit(self):
+        return KILL_LIMIT if self.match["mode"] == "ffa" else TEAM_KILL_LIMIT
+
+    def mode_info(self):
+        m = self.match
+        return {"mode": m["mode"], "modeName": MODES[m["mode"]], "bots": m["bots"], "skill": m["skill"],
+                "kl": self.kill_limit(), "ts": {"1": m["ts"][1], "2": m["ts"][2]}}
+
+    def room_info(self):
+        host = self.players.get(self.host)
+        return {"code": self.code, "private": self.private, "host": self.host, "hostName": host.name if host else "",
+                "humans": len(self.humans)}
+
+    async def broadcast(self, msg, exclude=None):
+        data = json.dumps(msg)
+        await asyncio.gather(*(send(p, data) for p in list(self.players.values()) if p.id != exclude and p.ws is not None))
+
+    def scoreboard(self):
+        return [{"id": p.id, "name": p.name, "color": p.color, "k": p.k, "d": p.d, "bot": p.is_bot,
+                 "lvl": p.profile.level if p.profile else 0, "team": p.team}
+                for p in sorted(self.players.values(), key=lambda q: (-q.k, q.d))]
+
+    def time_left(self):
+        return max(0, int(self.match["end_at"] - time.monotonic())) if self.match["state"] == "play" else 0
+
+
+ROOMS = {"PUBLIC": Room("PUBLIC", False, os.environ.get("MODE", "ffa"))}
 next_id = 1
-match = {"state": "play", "end_at": time.monotonic() + MATCH_TIME, "restart_at": 0.0, "i": 0,
-         "mode": os.environ.get("MODE", "ffa") if os.environ.get("MODE", "ffa") in MODES else "ffa",
-         "bots": 6, "skill": "normal", "ts": {1: 0, 2: 0}}
+active_tokens = set()
 
 
-def skill():
-    return SKILLS.get(match["skill"], 1.0) * BOT_SKILL
-
-
-def kill_limit():
-    return KILL_LIMIT if match["mode"] == "ffa" else TEAM_KILL_LIMIT
-
-
-def mode_info():
-    return {"mode": match["mode"], "modeName": MODES[match["mode"]], "bots": match["bots"], "skill": match["skill"],
-            "kl": kill_limit(), "ts": {"1": match["ts"][1], "2": match["ts"][2]}}
-CUR = MAPDEFS[MAPS[0]]
+def new_code():
+    while True:
+        c = "".join(random.choice(CODE_CHARS) for _ in range(5))
+        if c not in ROOMS:
+            return c
 
 
 async def send_ws(ws, msg):
@@ -527,39 +589,24 @@ async def send(p, msg):
         await send_ws(p.ws, msg)
 
 
-async def broadcast(msg, exclude=None):
-    data = json.dumps(msg)
-    await asyncio.gather(*(send(p, data) for p in list(players.values()) if p.id != exclude and p.ws is not None))
-
-
-def scoreboard():
-    return [{"id": p.id, "name": p.name, "color": p.color, "k": p.k, "d": p.d, "bot": p.is_bot,
-             "lvl": p.profile.level if p.profile else 0, "team": p.team}
-            for p in sorted(players.values(), key=lambda q: (-q.k, q.d))]
-
-
-def time_left():
-    return max(0, int(match["end_at"] - time.monotonic())) if match["state"] == "play" else 0
-
-
-async def spawn(p):
+async def spawn(R, p):
     now = time.monotonic()
-    enemies = [q for q in players.values() if q.alive and enemies_of(p, q)]
-    mates = [q for q in players.values() if q.alive and q.id != p.id and not enemies_of(p, q)]
+    enemies = [q for q in R.players.values() if q.alive and enemies_of(p, q)]
+    mates = [q for q in R.players.values() if q.alive and q.id != p.id and not enemies_of(p, q)]
     scored = []
-    for sx, sz in CUR["spawns"]:
+    for sx, sz in R.cur["spawns"]:
         dmin = min((math.hypot(sx - q.p[0], sz - q.p[2]) for q in enemies), default=999)
         dmate = min((math.hypot(sx - q.p[0], sz - q.p[2]) for q in mates), default=0)
         scored.append((min(dmin, 80) - 0.35 * min(dmate, 60), sx, sz))
     scored.sort(reverse=True)
     _, sx, sz = random.choice(scored[:3])
     p.p = [float(sx), 0.0, float(sz)]
-    p.hp, p.alive, p.respawn_at, p.streak = 100.0, True, None, 0
+    p.hp, p.alive, p.respawn_at, p.streak = float(MAX_HP), True, None, 0
     p.prot_until = now + SPAWN_PROTECTION
     p.ry = math.atan2(sx, sz)
     if p.brain:
         p.brain.reset()
-    await broadcast({"t": "spawn", "id": p.id, "p": p.p, "ry": p.ry})
+    await R.broadcast({"t": "spawn", "id": p.id, "p": p.p, "ry": p.ry, "prot": SPAWN_PROTECTION})
 
 
 async def grant(p, events):
@@ -584,7 +631,7 @@ async def grant(p, events):
     await prof.save()
 
 
-async def on_kill(att, tgt, w, head):
+async def on_kill(R, att, tgt, w, head):
     if tgt.profile:
         tgt.profile.stats["deaths"] += 1
         if att.id == tgt.id or att.is_bot:
@@ -593,6 +640,10 @@ async def on_kill(att, tgt, w, head):
     if att.id == tgt.id:
         return
     att.streak += 1
+    if not att.is_bot and att.streak in STREAKS:
+        k = STREAKS[att.streak]
+        att.ks[k] += 1
+        await send(att, {"t": "ks", "ks": att.ks, "earned": k})
     prof = att.profile
     if not prof:
         return
@@ -606,6 +657,8 @@ async def on_kill(att, tgt, w, head):
     if w == "nade":
         st["nade_kills"] += 1
         ev.append(("Grenade", 25))
+    elif w == "air":
+        ev.append(("Frappe aérienne", 25))
     elif w == "knife":
         st["knife_kills"] += 1
         ev.append(("Couteau", 50))
@@ -613,7 +666,7 @@ async def on_kill(att, tgt, w, head):
         st["sniper_kills"] += 1
     elif w in ("pistol", "deagle"):
         st["pistol_kills"] += 1
-    if math.hypot(att.p[0] - tgt.p[0], att.p[2] - tgt.p[2]) >= 40:
+    if w not in ("air", "nade") and math.hypot(att.p[0] - tgt.p[0], att.p[2] - tgt.p[2]) >= 40:
         st["long_kills"] += 1
         ev.append(("Longue distance", 50))
     bonus = {3: 150, 5: 300, 10: 600, 15: 1000}.get(att.streak)
@@ -627,7 +680,7 @@ async def on_kill(att, tgt, w, head):
         await tgt.profile.save()
 
 
-async def apply_damage(att, tgt, dmg, w, head):
+async def apply_damage(R, att, tgt, dmg, w, head):
     now = time.monotonic()
     tgt.hp -= dmg
     tgt.last_dmg = now
@@ -640,37 +693,44 @@ async def apply_damage(att, tgt, dmg, w, head):
         if att.id != tgt.id:
             att.k += 1
             if att.team:
-                match["ts"][att.team] += 1
-        await broadcast({"t": "kill", "killer": att.id, "victim": tgt.id, "w": w, "head": head})
-        await on_kill(att, tgt, w, head)
-        await broadcast({"t": "scores", "list": scoreboard(), **mode_info()})
-        if match["state"] == "play":
-            if match["mode"] == "ffa" and att.k >= KILL_LIMIT:
-                await end_match()
-            elif match["mode"] != "ffa" and max(match["ts"].values()) >= TEAM_KILL_LIMIT:
-                await end_match()
+                R.match["ts"][att.team] += 1
+        await R.broadcast({"t": "kill", "killer": att.id, "victim": tgt.id, "w": w, "head": head})
+        # ravitaillement laissé au sol
+        if len(R.drops) < 12:
+            R.drop_id += 1
+            did = R.drop_id
+            R.drops[did] = {"p": [tgt.p[0], tgt.p[2]], "until": now + 25}
+            await R.broadcast({"t": "drop", "id": did, "p": [round(tgt.p[0], 2), round(tgt.p[1], 2), round(tgt.p[2], 2)]})
+        await on_kill(R, att, tgt, w, head)
+        await R.broadcast({"t": "scores", "list": R.scoreboard(), **R.mode_info()})
+        if R.match["state"] == "play":
+            if R.match["mode"] == "ffa" and att.k >= KILL_LIMIT:
+                await end_match(R)
+            elif R.match["mode"] != "ffa" and max(R.match["ts"].values()) >= TEAM_KILL_LIMIT:
+                await end_match(R)
     else:
-        await broadcast({"t": "dmg", "target": tgt.id, "hp": int(tgt.hp), "from": att.id})
+        await R.broadcast({"t": "dmg", "target": tgt.id, "hp": int(tgt.hp), "from": att.id})
 
 
-async def end_match():
-    match["state"] = "end"
-    match["restart_at"] = time.monotonic() + 14
-    board = scoreboard()
-    nxt = MAPDEFS[MAPS[(match["i"] + 1) % len(MAPS)]]
-    team_mode = match["mode"] != "ffa"
-    ts = match["ts"]
+async def end_match(R):
+    M = R.match
+    M["state"] = "end"
+    M["restart_at"] = time.monotonic() + 14
+    board = R.scoreboard()
+    nxt = MAPDEFS[MAPS[(R.i + 1) % len(MAPS)]]
+    team_mode = M["mode"] != "ffa"
+    ts = M["ts"]
     win_team = (1 if ts[1] > ts[2] else 2 if ts[2] > ts[1] else 0) if team_mode else 0
     winner = (TEAM_NAMES[win_team] if win_team else "Égalité") if team_mode else (board[0]["name"] if board else "")
-    await broadcast({"t": "end", "winner": winner, "winTeam": win_team, "board": board, "next": nxt["name"], **mode_info()})
+    await R.broadcast({"t": "end", "winner": winner, "winTeam": win_team, "board": board, "next": nxt["name"], **R.mode_info()})
     for i, e in enumerate(board):
-        p = players.get(e["id"])
+        p = R.players.get(e["id"])
         if not p or not p.profile:
             continue
         st = p.profile.stats
         st["matches"] += 1
-        if CUR["key"] not in st["maps"]:
-            st["maps"].append(CUR["key"])
+        if R.cur["key"] not in st["maps"]:
+            st["maps"].append(R.cur["key"])
         ev = [("Manche terminée", 100)]
         if team_mode:
             if win_team and p.team == win_team:
@@ -690,30 +750,32 @@ async def end_match():
         await grant(p, ev)
 
 
-async def restart_match(next_map=True):
-    global CUR
+async def restart_match(R, next_map=True):
     if next_map:
-        match["i"] = (match["i"] + 1) % len(MAPS)
-    CUR = MAPDEFS[MAPS[match["i"]]]
-    match["state"] = "play"
-    match["end_at"] = time.monotonic() + MATCH_TIME
-    match["ts"] = {1: 0, 2: 0}
-    nades.clear()
-    for p in players.values():
+        R.i = (R.i + 1) % len(MAPS)
+    R.cur = MAPDEFS[MAPS[R.i]]
+    M = R.match
+    M["state"] = "play"
+    M["end_at"] = time.monotonic() + MATCH_TIME
+    M["ts"] = {1: 0, 2: 0}
+    R.nades.clear(); R.drops.clear(); R.airs.clear(); R.uav.clear()
+    for p in R.players.values():
         p.k = p.d = p.streak = 0
+        p.ks = {"uav": 0, "air": 0}
         p.alive = False
-    await sync_bots(quiet=True)
-    await broadcast({"t": "start", "tl": MATCH_TIME, "map": map_payload(CUR), "teams": {str(p.id): p.team for p in players.values()}, **mode_info()})
-    for p in list(players.values()):
-        await spawn(p)
-    await broadcast({"t": "scores", "list": scoreboard(), **mode_info()})
+    await sync_bots(R, quiet=True)
+    await R.broadcast({"t": "start", "tl": MATCH_TIME, "map": map_payload(R.cur),
+                       "teams": {str(p.id): p.team for p in R.players.values()}, **R.mode_info()})
+    for p in list(R.players.values()):
+        await spawn(R, p)
+    await R.broadcast({"t": "scores", "list": R.scoreboard(), **R.mode_info()})
 
 
-async def handle_hit(att, m):
-    if match["state"] != "play":
+async def handle_hit(R, att, m):
+    if R.match["state"] != "play":
         return
     now = time.monotonic()
-    tgt = players.get(m.get("target"))
+    tgt = R.players.get(m.get("target"))
     w = m.get("w")
     if not tgt or not tgt.alive:
         return
@@ -721,7 +783,7 @@ async def handle_hit(att, m):
         return  # tir ami désactivé
     head = False
     if w == "nade":
-        n = nades.get(str(m.get("nade")))
+        n = R.nades.get(str(m.get("nade")))
         if not n or n["owner"] != att.id or now - n["t"] > 6 or tgt.id in n["hit"]:
             return
         n["hit"].add(tgt.id)
@@ -746,11 +808,33 @@ async def handle_hit(att, m):
             return
         head = h > 0
         dmg = round(c["dmg"] * (n - h) + c["dmg"] * c["hm"] * h)
+        if w == "knife":
+            dmg = MAX_HP  # le couteau tue toujours
     else:
         return
     if now < tgt.prot_until or dmg <= 0:
         return
-    await apply_damage(att, tgt, dmg, w, head)
+    await apply_damage(R, att, tgt, dmg, w, head)
+
+
+async def run_airstrike(R, s):
+    owner = R.players.get(s["owner"])
+    if not owner:
+        return
+    bx0, bz0 = s["p"]
+    for k in range(3):
+        ang = random.uniform(0, math.tau)
+        r = 0 if k == 0 else random.uniform(2.5, 5)
+        bx, bz = bx0 + math.cos(ang) * r, bz0 + math.sin(ang) * r
+        await R.broadcast({"t": "blast", "p": [round(bx, 2), 0.3, round(bz, 2)]})
+        for q in list(R.players.values()):
+            if not q.alive or not enemies_of(owner, q) or time.monotonic() < q.prot_until:
+                continue
+            d = math.hypot(q.p[0] - bx, q.p[2] - bz)
+            if d > AIR_RADIUS or seg_blocked((bx, 1.2, bz), (q.p[0], q.p[1] + 1.0, q.p[2]), R.cur["solid"]):
+                continue
+            await apply_damage(R, owner, q, round(120 * (1 - d / AIR_RADIUS) + 30), "air", False)
+        await asyncio.sleep(0.35)
 
 
 # ================================================================ bots
@@ -776,22 +860,22 @@ class Brain:
         self.hurt_by = None
 
 
-def random_point():
+def random_point(R):
     for _ in range(40):
         x, z = random.uniform(-44, 44), random.uniform(-44, 44)
-        if not any(x0 - 0.8 < x < x1 + 0.8 and z0 - 0.8 < z < z1 + 0.8 for x0, x1, z0, z1 in CUR["block"]):
+        if not any(x0 - 0.8 < x < x1 + 0.8 and z0 - 0.8 < z < z1 + 0.8 for x0, x1, z0, z1 in R.cur["block"]):
             return [x, z]
     return [0.0, 0.0]
 
 
-def bot_move(b, dx, dz, speed, dt):
+def bot_move(R, b, dx, dz, speed, dt):
     l = math.hypot(dx, dz)
     if l < 1e-6:
         return
     x = b.p[0] + dx / l * speed * dt
     z = b.p[2] + dz / l * speed * dt
     r = 0.45
-    for x0, x1, z0, z1 in CUR["block"]:
+    for x0, x1, z0, z1 in R.cur["block"]:
         if x0 - r < x < x1 + r and z0 - r < z < z1 + r:
             pen = [(x - (x0 - r), "l"), ((x1 + r) - x, "r"), (z - (z0 - r), "d"), ((z1 + r) - z, "u")]
             _, side = min(pen)
@@ -806,29 +890,29 @@ def bot_move(b, dx, dz, speed, dt):
     b.p = [round(max(-47, min(47, x)), 2), 0.0, round(max(-47, min(47, z)), 2)]
 
 
-def can_see(a, t):
-    return not seg_blocked((a.p[0], 1.55, a.p[2]), (t.p[0], t.p[1] + (0.9 if t.c else 1.3), t.p[2]), CUR["solid"])
+def can_see(R, a, t):
+    return not seg_blocked((a.p[0], 1.55, a.p[2]), (t.p[0], t.p[1] + (0.9 if t.c else 1.3), t.p[2]), R.cur["solid"])
 
 
-async def bot_update(b, dt, now):
+async def bot_update(R, b, dt, now):
     br = b.brain
-    if not b.alive or match["state"] != "play":
+    if not b.alive or R.match["state"] != "play":
         return
     if now >= br.next_think:
-        br.next_think = now + 0.3
-        best, bd = None, 55.0
-        for e in players.values():
+        br.next_think = now + 0.35
+        best, bd = None, 50.0
+        for e in R.players.values():
             if not e.alive or not enemies_of(b, e):
                 continue
             d = math.hypot(e.p[0] - b.p[0], e.p[2] - b.p[2])
             if e.id == br.hurt_by:
                 d *= 0.6
-            if d < bd and can_see(b, e):
+            if d < bd and can_see(R, b, e):
                 best, bd = e, d
         if best and (not br.target or br.target != best.id):
-            br.react = now + random.uniform(0.35, 0.7) / max(0.4, skill())
+            br.react = now + random.uniform(0.55, 0.95) / max(0.4, R.skill())
         br.target = best.id if best else None
-    tgt = players.get(br.target) if br.target else None
+    tgt = R.players.get(br.target) if br.target else None
     if tgt and not tgt.alive:
         tgt, br.target = None, None
     if tgt:
@@ -842,54 +926,55 @@ async def bot_update(b, dt, now):
             mx, mz = mx * 0.5 + dx / d, mz * 0.5 + dz / d
         elif d < 7:
             mx, mz = mx * 0.5 - dx / d, mz * 0.5 - dz / d
-        bot_move(b, mx, mz, 3.6, dt)
+        bot_move(R, b, mx, mz, 3.4, dt)
         if now >= br.react and now >= br.next_shot:
             if br.burst <= 0:
-                br.burst = random.randint(3, 6)
+                br.burst = random.randint(3, 5)
             br.burst -= 1
-            br.next_shot = now + (WEAPONS[b.w]["cd"] * 1.15 if br.burst > 0 else random.uniform(0.5, 0.9))
-            if not can_see(b, tgt):
+            br.next_shot = now + (WEAPONS[b.w]["cd"] * 1.25 if br.burst > 0 else random.uniform(0.75, 1.25))
+            if not can_see(R, b, tgt):
                 br.target = None
                 return
-            chance = min(0.92, skill() * max(0.1, 0.55 - d / 100)) * (0.75 if tgt.c else 1.0)
+            chance = min(0.8, R.skill() * max(0.08, 0.42 - d / 110)) * (0.7 if tgt.c else 1.0)
             hit = random.random() < chance
             a = [round(b.p[0] - math.sin(b.ry) * 0.6, 2), 1.4, round(b.p[2] - math.cos(b.ry) * 0.6, 2)]
             off = 0 if hit else 1
             end = [round(tgt.p[0] + random.uniform(-1, 1) * off, 2), round(tgt.p[1] + 1.2 + random.uniform(-0.6, 0.8) * off, 2),
                    round(tgt.p[2] + random.uniform(-1, 1) * off, 2)]
-            await broadcast({"t": "shot", "id": b.id, "w": b.w, "a": a, "b": end})
+            await R.broadcast({"t": "shot", "id": b.id, "w": b.w, "a": a, "b": end})
             if hit and now >= tgt.prot_until:
-                head = random.random() < 0.12
+                head = random.random() < 0.08
                 c = WEAPONS[b.w]
-                await apply_damage(b, tgt, round(c["dmg"] * (c["hm"] if head else 1)), b.w, head)
+                await apply_damage(R, b, tgt, round(c["dmg"] * (c["hm"] if head else 1) * BOT_DMG), b.w, head)
     else:
         if not br.wp or math.hypot(br.wp[0] - b.p[0], br.wp[1] - b.p[2]) < 1.5:
-            humans = [p for p in players.values() if p.alive and enemies_of(b, p)]
-            if match["mode"] == "coop":
-                humans = [p for p in humans if not p.is_bot] or humans
-            if humans and random.random() < (0.8 if match["mode"] == "coop" else 0.5):
-                h = random.choice(humans)
+            foes = [p for p in R.players.values() if p.alive and enemies_of(b, p)]
+            if R.match["mode"] == "coop":
+                foes = [p for p in foes if not p.is_bot] or foes
+            if foes and random.random() < (0.75 if R.match["mode"] == "coop" else 0.5):
+                h = random.choice(foes)
                 br.wp = [h.p[0] + random.uniform(-8, 8), h.p[2] + random.uniform(-8, 8)]
             else:
-                br.wp = random_point()
+                br.wp = random_point(R)
         dx, dz = br.wp[0] - b.p[0], br.wp[1] - b.p[2]
         b.ry = math.atan2(-dx, -dz)
-        bot_move(b, dx, dz, 4.6, dt)
+        bot_move(R, b, dx, dz, 4.4, dt)
         if now > br.check_t:
             if br.check_p and math.hypot(br.check_p[0] - b.p[0], br.check_p[1] - b.p[2]) < 0.6:
-                br.wp = random_point()
+                br.wp = random_point(R)
             br.check_p, br.check_t = [b.p[0], b.p[2]], now + 1.5
 
 
-def assign_human_teams():
-    humans = [p for p in players.values() if not p.is_bot]
-    if match["mode"] == "ffa":
+def assign_human_teams(R):
+    humans = R.humans
+    mode = R.match["mode"]
+    if mode == "ffa":
         for p in humans:
             p.team = 0
-    elif match["mode"] == "coop":
+    elif mode == "coop":
         for p in humans:
             p.team = 1
-    else:  # tdm : équilibre les humains entre les deux camps
+    else:
         for p in humans:
             if p.team not in (1, 2):
                 p.team = 0
@@ -906,16 +991,15 @@ def assign_human_teams():
             q = c2.pop(); q.team = 1; c1.append(q)
 
 
-def wanted_bots(humans):
-    """Nombre de bots voulus par équipe (0 = sans équipe)."""
+def wanted_bots(R, humans):
     if not humans:
         return {}
-    mode = match["mode"]
+    mode = R.match["mode"]
     room = MAX_ENTITIES - len(humans)
     if mode == "ffa":
         return {0: max(0, min(room, BOT_FILL - len(humans)))}
     if mode == "coop":
-        return {2: max(1, min(room, match["bots"]))}
+        return {2: max(1, min(room, R.match["bots"]))}
     per_team = max(math.ceil(BOT_FILL / 2), sum(1 for h in humans if h.team == 1), sum(1 for h in humans if h.team == 2))
     want = {t: max(0, per_team - sum(1 for h in humans if h.team == t)) for t in (1, 2)}
     while sum(want.values()) > room:
@@ -924,48 +1008,46 @@ def wanted_bots(humans):
     return want
 
 
-async def sync_bots(quiet=False):
+async def sync_bots(R, quiet=False):
     global next_id
-    assign_human_teams()
-    humans = [p for p in players.values() if not p.is_bot]
-    want = wanted_bots(humans)
-    used = {b.name for b in players.values() if b.is_bot}
-    # retire les bots en trop ou dans une équipe qui n'existe plus
-    for b in [p for p in players.values() if p.is_bot]:
-        t_bots = [x for x in players.values() if x.is_bot and x.team == b.team]
+    assign_human_teams(R)
+    want = wanted_bots(R, R.humans)
+    used = {b.name for b in R.players.values() if b.is_bot}
+    for b in [p for p in R.players.values() if p.is_bot]:
+        t_bots = [x for x in R.players.values() if x.is_bot and x.team == b.team]
         if b.team not in want or len(t_bots) > want[b.team]:
-            players.pop(b.id, None)
-            await broadcast({"t": "leave", "id": b.id})
+            R.players.pop(b.id, None)
+            await R.broadcast({"t": "leave", "id": b.id})
     for team, n in want.items():
-        while sum(1 for x in players.values() if x.is_bot and x.team == team) < n and len(players) < MAX_ENTITIES:
+        while sum(1 for x in R.players.values() if x.is_bot and x.team == team) < n and len(R.players) < MAX_ENTITIES:
             name = next((nm for nm in BOT_NAMES if f"{nm} [IA]" not in used), f"Bot{next_id}") + " [IA]"
             used.add(name)
             b = Player(next_id, None, name, TEAM_COLORS.get(team) or random.choice(BOT_COLORS), bot=True)
-            b.team = team
+            b.team, b.room = team, R
             b.w = random.choice(["ar", "smg", "ak"])
             b.brain = Brain()
             next_id += 1
-            players[b.id] = b
-            await broadcast({"t": "join", **b.info()})
-            if match["state"] == "play" and not quiet:
-                await spawn(b)
-    await broadcast({"t": "teams", "teams": {str(p.id): p.team for p in players.values()}, **mode_info()})
-    await broadcast({"t": "scores", "list": scoreboard(), **mode_info()})
+            R.players[b.id] = b
+            await R.broadcast({"t": "join", **b.info()})
+            if R.match["state"] == "play" and not quiet:
+                await spawn(R, b)
+    await R.broadcast({"t": "teams", "teams": {str(p.id): p.team for p in R.players.values()}, **R.mode_info()})
+    await R.broadcast({"t": "scores", "list": R.scoreboard(), **R.mode_info()})
 
 
-async def change_mode(by, mode, bots, skill_key):
-    match["mode"] = mode
-    match["bots"] = max(1, min(12, bots))
-    match["skill"] = skill_key
-    for b in [p for p in players.values() if p.is_bot]:
-        players.pop(b.id, None)
-        await broadcast({"t": "leave", "id": b.id})
-    for p in players.values():
+async def change_mode(R, by, mode, bots, skill_key):
+    R.match["mode"] = mode
+    R.match["bots"] = max(1, min(12, bots))
+    R.match["skill"] = skill_key
+    for b in [p for p in R.players.values() if p.is_bot]:
+        R.players.pop(b.id, None)
+        await R.broadcast({"t": "leave", "id": b.id})
+    for p in R.players.values():
         p.team = 0
-    extra = f" · {match['bots']} ennemis, difficulté {skill_key}" if mode == "coop" else ""
-    await broadcast({"t": "toast", "k": "MODE DE JEU", "v": MODES[mode], "s": f"choisi par {by.name}{extra}"})
-    print(f"[mode] {by.name} -> {mode}{extra}")
-    await restart_match(next_map=False)
+    extra = f" · {R.match['bots']} ennemis, difficulté {skill_key}" if mode == "coop" else ""
+    await R.broadcast({"t": "toast", "k": "MODE DE JEU", "v": MODES[mode], "s": f"choisi par {by.name}{extra}"})
+    print(f"[{R.code}] mode {mode}{extra} par {by.name}")
+    await restart_match(R, next_map=False)
 
 
 # ================================================================ réseau
@@ -978,12 +1060,19 @@ def vec3(v):
         return None
 
 
+def server_info():
+    pub = ROOMS["PUBLIC"]
+    return {"t": "server", "players": len(pub.humans), "map": pub.cur["name"], **pub.mode_info(),
+            "rooms": sum(1 for r in ROOMS.values() if r.private), "maxHp": MAX_HP}
+
+
 async def ws_handler(request):
     global next_id
     ws = web.WebSocketResponse(heartbeat=20, max_msg_size=1 << 16)
     await ws.prepare(request)
     player = None
     profile = None
+    R = None
     try:
         async for msg in ws:
             if msg.type != WSMsgType.TEXT:
@@ -1007,7 +1096,16 @@ async def ws_handler(request):
                     profile = await asyncio.to_thread(Profile.load, token)
                     active_tokens.add(token)
                 await send_ws(ws, profile.payload())
-                await send_ws(ws, {"t": "server", **mode_info(), "players": sum(1 for p in players.values() if not p.is_bot), "map": CUR["name"]})
+                await send_ws(ws, server_info())
+                try:
+                    await send_ws(ws, {"t": "top", "list": await asyncio.to_thread(STORE.top)})
+                except Exception as e:
+                    print("Classement indisponible :", e)
+                rc = str(m.get("room", "")).upper()
+                if rc:
+                    r = ROOMS.get(rc)
+                    await send_ws(ws, {"t": "roomcheck", "code": rc, "ok": bool(r and r.private),
+                                       "humans": len(r.humans) if r else 0, "modeName": MODES[r.match["mode"]] if r else ""})
                 continue
 
             if t == "loadout" and profile:
@@ -1023,35 +1121,57 @@ async def ws_handler(request):
             if t == "join" and player is None:
                 if profile is None:
                     profile = Profile(secrets.token_hex(16), "Invité", guest=True)
-                humans = sum(1 for p in players.values() if not p.is_bot)
-                if humans >= MAX_PLAYERS:
-                    await send_ws(ws, {"t": "full"})
-                    break
-                assign_human_teams()
+                create = m.get("create") if isinstance(m.get("create"), dict) else None
+                code = str(m.get("room") or "").upper().strip()
+                if create:
+                    if len(ROOMS) >= MAX_ROOMS:
+                        await send_ws(ws, {"t": "joinerr", "msg": "Trop de salles ouvertes, réessaie plus tard."})
+                        continue
+                    try:
+                        nb = int(create.get("bots", 6))
+                    except (TypeError, ValueError):
+                        nb = 6
+                    R = Room(new_code(), True, create.get("mode", "coop"), nb, create.get("skill", "normal"))
+                    ROOMS[R.code] = R
+                elif code and code != "PUBLIC":
+                    R = ROOMS.get(code)
+                    if not R:
+                        await send_ws(ws, {"t": "joinerr", "msg": f"La salle {code} n'existe pas ou est fermée."})
+                        continue
+                else:
+                    R = ROOMS["PUBLIC"]
+                if len(R.humans) >= (ROOM_MAX_HUMANS if R.private else MAX_PLAYERS):
+                    await send_ws(ws, {"t": "joinerr", "msg": "Cette salle est pleine."})
+                    R = None
+                    continue
                 name = re.sub(r"[\x00-\x1f<>\[\]]", "", str(m.get("name", ""))).strip()[:16] or f"Soldat{next_id}"
                 color = str(m.get("color", ""))
                 if not re.fullmatch(r"#[0-9a-fA-F]{6}", color):
                     color = "#3fa34d"
                 profile.name = name
                 await profile.save()
-                # libère une place si le serveur est plein de bots
-                if len(players) >= MAX_ENTITIES:
-                    bot = next((p for p in players.values() if p.is_bot), None)
+                if len(R.players) >= MAX_ENTITIES:
+                    bot = next((p for p in R.players.values() if p.is_bot), None)
                     if bot:
-                        players.pop(bot.id)
-                        await broadcast({"t": "leave", "id": bot.id})
+                        R.players.pop(bot.id)
+                        await R.broadcast({"t": "leave", "id": bot.id})
                 player = Player(next_id, ws, name, color, profile)
+                player.room = R
                 next_id += 1
-                players[player.id] = player
-                assign_human_teams()
-                await send_ws(ws, {"t": "welcome", "id": player.id, "map": map_payload(CUR), "team": player.team,
-                                   "players": [p.info() for p in players.values() if p.id != player.id],
-                                   "tl": time_left(), "state": match["state"], **mode_info()})
-                await broadcast({"t": "join", **player.info()}, exclude=player.id)
-                print(f"[+] {name} (niv. {profile.level}) a rejoint — {sum(1 for p in players.values() if not p.is_bot)} joueur(s)")
-                if match["state"] == "play":
-                    await spawn(player)
-                await sync_bots()
+                R.players[player.id] = player
+                if R.private and R.host is None:
+                    R.host = player.id
+                assign_human_teams(R)
+                await send_ws(ws, {"t": "welcome", "id": player.id, "map": map_payload(R.cur), "team": player.team,
+                                   "players": [p.info() for p in R.players.values() if p.id != player.id],
+                                   "tl": R.time_left(), "state": R.match["state"], "maxHp": MAX_HP,
+                                   "room": R.room_info(), **R.mode_info()})
+                await R.broadcast({"t": "join", **player.info()}, exclude=player.id)
+                await R.broadcast({"t": "room", "room": R.room_info()})
+                print(f"[+] {name} (niv. {profile.level}) -> salle {R.code} ({len(R.humans)} joueur(s))")
+                if R.match["state"] == "play":
+                    await spawn(R, player)
+                await sync_bots(R)
                 continue
 
             if player is None:
@@ -1074,33 +1194,111 @@ async def ws_handler(request):
             elif t == "shot":
                 a, b = vec3(m.get("a")), vec3(m.get("b"))
                 if a and b and player.alive and m.get("w") in WEAPONS:
-                    await broadcast({"t": "shot", "id": player.id, "w": m["w"], "a": a, "b": b}, exclude=player.id)
+                    await R.broadcast({"t": "shot", "id": player.id, "w": m["w"], "a": a, "b": b}, exclude=player.id)
             elif t == "hit":
-                await handle_hit(player, m)
+                await handle_hit(R, player, m)
             elif t == "mode":
+                if R.private and player.id != R.host:
+                    await send(player, {"t": "toast", "k": "SALLE PRIVÉE", "v": "Seul l'hôte change le mode", "s": ""})
+                    continue
                 mode, sk = m.get("mode"), m.get("skill", "normal")
                 try:
                     nb = int(m.get("bots", 6))
                 except (TypeError, ValueError):
                     nb = 6
                 if mode in MODES and sk in SKILLS:
-                    await change_mode(player, mode, nb, sk)
+                    await change_mode(R, player, mode, nb, sk)
             elif t == "nade":
                 nid = str(m.get("id", ""))[:32]
                 p, v = vec3(m.get("p")), vec3(m.get("v"))
-                if player.alive and p and v and nid and nid not in nades:
-                    nades[nid] = {"owner": player.id, "t": time.monotonic(), "hit": set()}
-                    await broadcast({"t": "nade", "id": nid, "owner": player.id, "p": p, "v": v}, exclude=player.id)
+                if player.alive and p and v and nid and nid not in R.nades:
+                    R.nades[nid] = {"owner": player.id, "t": time.monotonic(), "hit": set()}
+                    await R.broadcast({"t": "nade", "id": nid, "owner": player.id, "p": p, "v": v}, exclude=player.id)
+            elif t == "chat":
+                now = time.monotonic()
+                text = re.sub(r"[\x00-\x1f]", "", str(m.get("text", ""))).strip()[:120]
+                if text and now - player.last_chat > 0.8:
+                    player.last_chat = now
+                    await R.broadcast({"t": "chat", "id": player.id, "name": player.name, "team": player.team,
+                                       "text": text, "toTeam": bool(m.get("team")) and player.team != 0},
+                                      exclude=None)
+            elif t == "ks":
+                k = m.get("k")
+                if k not in ("uav", "air") or player.ks.get(k, 0) <= 0 or R.match["state"] != "play" or not player.alive:
+                    continue
+                player.ks[k] -= 1
+                now = time.monotonic()
+                if k == "uav":
+                    key = ("t", player.team) if player.team else ("p", player.id)
+                    R.uav[key] = now + UAV_TIME
+                    await R.broadcast({"t": "uav", "owner": player.id, "team": player.team, "dur": UAV_TIME})
+                else:
+                    try:
+                        x, z = [max(-47.0, min(47.0, float(c))) for c in m.get("p", [])[:2]]
+                    except (TypeError, ValueError):
+                        player.ks[k] += 1
+                        continue
+                    R.airs.append({"owner": player.id, "at": now + AIR_DELAY, "p": [x, z]})
+                    if player.profile:
+                        player.profile.stats["airstrikes"] = player.profile.stats.get("airstrikes", 0) + 1
+                    await R.broadcast({"t": "air", "owner": player.id, "p": [round(x, 2), round(z, 2)], "delay": AIR_DELAY})
+                await send(player, {"t": "ks", "ks": player.ks})
     finally:
         if profile and not profile.guest:
             active_tokens.discard(profile.token)
             await profile.save()
-        if player and player.id in players:
-            del players[player.id]
-            await broadcast({"t": "leave", "id": player.id})
-            print(f"[-] {player.name} est parti")
-            await sync_bots()
+        if player and R and player.id in R.players:
+            del R.players[player.id]
+            await R.broadcast({"t": "leave", "id": player.id})
+            print(f"[-] {player.name} a quitté la salle {R.code}")
+            if R.private and not R.humans:
+                ROOMS.pop(R.code, None)
+                print(f"[x] salle {R.code} fermée")
+            else:
+                if R.private and R.host == player.id:
+                    R.host = R.humans[0].id
+                    await R.broadcast({"t": "toast", "k": "SALLE", "v": f"{R.humans[0].name} devient l'hôte", "s": ""})
+                await R.broadcast({"t": "room", "room": R.room_info()})
+                await sync_bots(R)
     return ws
+
+
+async def room_tick(R, dt, now):
+    M = R.match
+    for nid in [k for k, n in R.nades.items() if now - n["t"] > 10]:
+        del R.nades[nid]
+    if M["state"] == "play" and now >= M["end_at"]:
+        await end_match(R)
+    elif M["state"] == "end" and now >= M["restart_at"]:
+        await restart_match(R)
+    for s in [s for s in R.airs if now >= s["at"]]:
+        R.airs.remove(s)
+        asyncio.create_task(run_airstrike(R, s))
+    for key in [k for k, u in R.uav.items() if now > u]:
+        del R.uav[key]
+    for did, d in list(R.drops.items()):
+        if now > d["until"]:
+            del R.drops[did]
+            await R.broadcast({"t": "dropgone", "id": did})
+            continue
+        for p in R.players.values():
+            if p.alive and math.hypot(p.p[0] - d["p"][0], p.p[2] - d["p"][1]) < 1.7:
+                del R.drops[did]
+                p.hp = min(float(MAX_HP), p.hp + 50)
+                if p.profile:
+                    p.profile.stats["pickups"] = p.profile.stats.get("pickups", 0) + 1
+                await R.broadcast({"t": "pick", "id": did, "by": p.id})
+                break
+    for p in list(R.players.values()):
+        if p.alive and p.hp < MAX_HP and now - p.last_dmg > REGEN_DELAY:
+            p.hp = min(float(MAX_HP), p.hp + REGEN_RATE * dt)
+        if not p.alive and p.respawn_at and now >= p.respawn_at and M["state"] == "play":
+            await spawn(R, p)
+        if p.is_bot and p.id in R.players:
+            await bot_update(R, p, dt, now)
+    if R.players:
+        ps = [[p.id, *p.p, round(p.ry, 3), p.rx, p.c, p.w, int(p.hp), 1 if p.alive else 0, p.team] for p in R.players.values()]
+        await R.broadcast({"t": "snap", "tl": R.time_left(), "ps": ps})
 
 
 async def game_loop(app):
@@ -1110,25 +1308,13 @@ async def game_loop(app):
         now = time.monotonic()
         dt = min(0.2, now - last)
         last = now
-        try:
-            for nid in [k for k, n in nades.items() if now - n["t"] > 10]:
-                del nades[nid]
-            if match["state"] == "play" and now >= match["end_at"]:
-                await end_match()
-            elif match["state"] == "end" and now >= match["restart_at"]:
-                await restart_match()
-            for p in list(players.values()):
-                if p.alive and p.hp < 100 and now - p.last_dmg > 4:
-                    p.hp = min(100.0, p.hp + 40 * dt)
-                if not p.alive and p.respawn_at and now >= p.respawn_at and match["state"] == "play":
-                    await spawn(p)
-                if p.is_bot and p.id in players:
-                    await bot_update(p, dt, now)
-            if players:
-                ps = [[p.id, *p.p, round(p.ry, 3), p.rx, p.c, p.w, int(p.hp), 1 if p.alive else 0, p.team] for p in players.values()]
-                await broadcast({"t": "snap", "tl": time_left(), "ps": ps})
-        except Exception as e:  # une erreur ne doit jamais arrêter la partie
-            print("Erreur boucle de jeu :", repr(e))
+        for R in list(ROOMS.values()):
+            if not R.humans:
+                continue  # salle vide : rien à simuler
+            try:
+                await room_tick(R, dt, now)
+            except Exception as e:  # une erreur ne doit jamais arrêter la partie
+                print(f"Erreur boucle de jeu ({R.code}) :", repr(e))
 
 
 async def index(request):
@@ -1136,8 +1322,8 @@ async def index(request):
 
 
 async def health(request):
-    return web.json_response({"ok": True, "players": sum(1 for p in players.values() if not p.is_bot), "map": CUR["name"],
-                              "db": STORE.kind if STORE else "?"})
+    return web.json_response({"ok": True, "players": sum(len(r.humans) for r in ROOMS.values()),
+                              "rooms": sum(1 for r in ROOMS.values() if r.private), "db": STORE.kind if STORE else "?"})
 
 
 async def on_startup(app):
@@ -1168,7 +1354,7 @@ def main():
     app.on_startup.append(on_startup)
     print(f"  Toi              : http://localhost:{PORT}")
     print(f"  Amis (même Wi-Fi): http://{local_ip()}:{PORT}")
-    print(f"  Mode : {MODES[match['mode']]} · bots : {BOT_FILL} combattants visés")
+    print(f"  Salle publique : {MODES[ROOMS['PUBLIC'].match['mode']]} · PV {MAX_HP} · bots : {BOT_FILL} visés")
     print("  (Ctrl+C pour arrêter)")
     print("=" * 58)
     web.run_app(app, host="0.0.0.0", port=PORT, print=None)
