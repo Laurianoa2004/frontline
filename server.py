@@ -76,7 +76,22 @@ WEAPONS = {
     "rpg":     dict(dmg=0,   hm=1.0,  cd=1.5,   pel=1, lvl=16, slot="s"),
     "aa12":    dict(dmg=13,  hm=1.3,  cd=0.2,   pel=8, lvl=20, slot="p"),
     "minigun": dict(dmg=20,  hm=1.5,  cd=0.035, pel=1, lvl=24, slot="p"),
+    "r870":    dict(dmg=16,  hm=1.3,  cd=0.85,  pel=8, lvl=3,  slot="p"),
+    "m14":     dict(dmg=46,  hm=2.1,  cd=0.16,  pel=1, lvl=9,  slot="p"),
 }
+
+# ---------------------------------------------------------------- coffres d'armes
+# rareté : 0 commune, 1 rare, 2 épique, 3 légendaire (plus c'est haut, plus c'est rare)
+RARITY = {"ar": 0, "smg": 0, "uzi": 0, "r870": 0, "pistol": 0, "glock": 0,
+          "ak": 1, "vector": 1, "p90": 1, "svd": 1, "shotgun": 1, "deagle": 1,
+          "scar": 2, "lmg": 2, "aa12": 2, "sniper": 2, "m14": 2, "revolver": 2,
+          "barrett": 3, "minigun": 3, "rpg": 3}
+RARITY_W = [50, 30, 15, 5]
+STYLE_LONG = ["sniper", "svd", "m14", "barrett"]
+STYLE_ASSAULT = ["ar", "ak", "scar"]
+STYLE_CLOSE = ["smg", "uzi", "vector", "p90", "shotgun", "r870", "aa12"]
+CHEST_ITEM_LIFE = 30
+CHEST_RESET = (60, 90)
 
 # grenades (l = létale, t = tactique) et atouts (k)
 EQUIP = {
@@ -365,6 +380,56 @@ class MapBuilder:
             placed += 1
 
 
+def tower(m, x, z, face=1):
+    """Tour de tir (plate-forme à 4 m) avec escalier côté `face` (+1 = vers +z, -1 = vers -z)."""
+    pts = [(x + dx, z + dz) for dx in (-1.6, 0, 1.6) for dz in (-1.6, 0, 1.6)] + [(x, z + face * (2 + k)) for k in range(7)]
+    if any(not m.free(px, pz, 0.6, [], 0.8) for px, pz in pts):
+        return False
+    for px in (-1.4, 1.4):
+        for pz in (-1.4, 1.4):
+            m.box(x + px, z + pz, 0.5, 0.5, 3.7, "metal")
+    m.box(x, z, 3.4, 3.4, 0.3, "metal", 3.7)
+    m.box(x, z - face * 1.55, 3.4, 0.3, 0.9, "sand", 4.0)
+    m.box(x - 1.55, z, 0.3, 3.4, 0.9, "sand", 4.0)
+    m.box(x + 1.55, z, 0.3, 3.4, 0.9, "sand", 4.0)
+    for i in range(10):
+        m.box(x, z + face * (1.7 + 0.3 + (9 - i) * 0.6), 1.6, 0.6, (i + 1) * 0.4, "step")
+    return True
+
+
+def place_towers(m, cands, n=2):
+    done = 0
+    for x, z, f in cands:
+        if done >= n:
+            break
+        if tower(m, x, z, f):
+            done += 1
+
+
+def place_chests(m, sp, n, seed):
+    rnd = random.Random(seed)
+    out = []
+    cands = []
+    for ring in (20, 27, 34, 14):
+        for k in range(16):
+            a = k / 16 * math.tau + rnd.uniform(-0.1, 0.1)
+            cands.append((math.cos(a) * ring, math.sin(a) * ring))
+    rnd.shuffle(cands)
+    for x, z in cands:
+        if len(out) >= n:
+            break
+        if any(math.hypot(x - cx, z - cz) < 18 for cx, cz, _ in out):
+            continue
+        # place devant le coffre (là où les armes s'étalent) aussi libre
+        ry = math.atan2(-x, -z)
+        fx, fz = x + math.sin(ry) * 2.3, z + math.cos(ry) * 2.3
+        if not m.free(x, z, 1.0, sp, 0.6) or not m.free(fx, fz, 1.8, sp, 0.3):
+            continue
+        out.append((x, z, ry))
+        m.box(x, z, 1.2, 0.8, 0.75, "chest")
+    return [{"id": i, "x": round(x, 2), "z": round(z, 2), "ry": round(ry, 3)} for i, (x, z, ry) in enumerate(out)]
+
+
 def map_desert():
     sp = [(-44, -44), (44, -44), (-44, 44), (44, 44), (0, -44), (0, 44), (-44, 0), (44, 0),
           (-22, -20), (22, -20), (-22, 22), (22, 22), (-20, 0), (20, 0), (0, -20), (0, 20)]
@@ -389,8 +454,10 @@ def map_desert():
         m.box(x, z, w, d, 1.0, "sand")
     for x, z, w, d in [(-30, 10, 0.6, 8), (30, -10, 0.6, 8), (6, 21, 8, 0.6), (-6, -21, 8, 0.6)]:
         m.box(x, z, w, d, 3.0, "wall")
+    place_towers(m, [(-38, 22, -1), (38, -22, 1), (-24, 38, -1), (24, -38, 1)])
+    ch = place_chests(m, sp, 5, 11)
     m.scatter("crate", 42, sp, stack=0.3)
-    return m.boxes, sp
+    return m.boxes, sp, ch
 
 
 def map_ville():
@@ -421,9 +488,11 @@ def map_ville():
         cars += 1
     for x, z in [(-22, 15), (22, -15), (-22, -15), (22, 15), (8, 44), (-8, -44), (44, 8), (-44, -8)]:
         m.box(x, z, 0.25, 0.25, 4.5, "lamp")
+    place_towers(m, [(-7, -7, -1), (7, 7, 1), (-44, -30, 1), (44, 30, -1)])
+    ch = place_chests(m, sp, 4, 12)
     m.scatter("sand", 10, sp, size=(0.6, 3.5), h=(1.0, 1.0))
     m.scatter("crate", 22, sp, stack=0.25)
-    return m.boxes, sp
+    return m.boxes, sp, ch
 
 
 def map_arctique():
@@ -438,10 +507,12 @@ def map_arctique():
         m.box(x, z, 3.4, 3.4, 4.5, "tank")
     for x, z, w, d in [(-36, 12, 2.4, 6), (36, -12, 2.4, 6), (-10, -36, 6, 2.4), (10, 36, 6, 2.4), (-40, -20, 6, 2.4), (40, 20, 6, 2.4)]:
         m.box(x, z, w, d, 2.6, "cont")
+    place_towers(m, [(-38, -8, 1), (38, 8, -1), (14, 38, -1), (-14, -38, 1)])
+    ch = place_chests(m, sp, 4, 13)
     m.scatter("ice", 10, sp, size=(1.5, 6), h=(1.0, 1.0))
     m.scatter("ice", 8, sp, size=(2, 4), h=(2.2, 3.4))
     m.scatter("crate", 22, sp, stack=0.3)
-    return m.boxes, sp
+    return m.boxes, sp, ch
 
 
 def map_jungle():
@@ -459,11 +530,13 @@ def map_jungle():
     m.box(0, 0, 6.6, 6.6, 0.5, "stone", 6.0)
     for args in [(-26, -24, 10, 8), (26, 24, 10, 8), (-26, 24, 8, 10), (26, -24, 8, 10)]:
         m.building(*args, H=3.0, k="stone")
+    place_towers(m, [(-40, 10, -1), (40, -10, 1), (10, 40, -1), (-10, -40, 1)])
+    ch = place_chests(m, sp, 4, 14)
     m.scatter("rock", 12, sp, size=(1.6, 3.4), h=(1.2, 2.6))
     m.scatter("log", 8, sp, size=(0.9, 5), h=(0.8, 0.8))
     m.scatter("trunk", 46, sp, size=(0.8, 0.8), h=(7, 9))
     m.scatter("crate", 12, sp, stack=0.2)
-    return m.boxes, sp
+    return m.boxes, sp, ch
 
 
 MAPDEFS = {}
@@ -471,9 +544,9 @@ for key, name, theme, fn in [("desert", "Base du désert", "desert", map_desert)
                              ("ville", "Ville en ruine", "ville", map_ville),
                              ("arctique", "Station arctique", "arctique", map_arctique),
                              ("jungle", "Temple de la jungle", "jungle", map_jungle)]:
-    boxes, spawns = fn()
+    boxes, spawns, chests = fn()
     MAPDEFS[key] = {
-        "key": key, "name": name, "theme": theme, "boxes": boxes, "spawns": spawns,
+        "key": key, "name": name, "theme": theme, "boxes": boxes, "spawns": spawns, "chests": chests,
         "solid": [(b["x"] - b["w"] / 2, b["x"] + b["w"] / 2, b["y"], b["y"] + b["h"], b["z"] - b["d"] / 2, b["z"] + b["d"] / 2) for b in boxes],
         "block": [(b["x"] - b["w"] / 2, b["x"] + b["w"] / 2, b["z"] - b["d"] / 2, b["z"] + b["d"] / 2)
                   for b in boxes if b["y"] < 1.7 and b["y"] + b["h"] > 0.35],
@@ -482,7 +555,7 @@ MAPS = list(MAPDEFS)
 
 
 def map_payload(m):
-    return {"key": m["key"], "name": m["name"], "theme": m["theme"], "boxes": m["boxes"]}
+    return {"key": m["key"], "name": m["name"], "theme": m["theme"], "boxes": m["boxes"], "chests": m["chests"]}
 
 
 def seg_blocked(a, b, solid):
@@ -532,6 +605,7 @@ class Player:
         self.k = self.d = self.streak = 0
         self.last_dmg = 0.0
         self.last_hit = {}
+        self.chest_w = set()
         self.respawn_at = time.monotonic()
         self.prot_until = 0.0
         self.brain = None
@@ -559,11 +633,15 @@ class Room:
         self.players, self.nades, self.drops, self.airs, self.uav = {}, {}, {}, [], {}
         self.smokes = []
         self.i = random.randrange(len(MAPS)) if private else 0
+        if os.environ.get("FL_MAP") in MAPS:  # pour les tests : carte de départ imposée
+            self.i = MAPS.index(os.environ["FL_MAP"])
         self.cur = MAPDEFS[MAPS[self.i]]
         self.match = {"state": "play", "end_at": time.monotonic() + MATCH_TIME, "restart_at": 0.0,
                       "mode": mode if mode in MODES else "ffa", "bots": max(1, min(12, bots)),
                       "skill": skill_key if skill_key in SKILLS else "normal", "ts": {1: 0, 2: 0}}
         self.drop_id = 0
+        self.chests, self.items, self.item_seq = {}, {}, 0
+        self.reset_chests()
 
     @property
     def humans(self):
@@ -574,6 +652,21 @@ class Room:
 
     def kill_limit(self):
         return KILL_LIMIT if self.match["mode"] == "ffa" else TEAM_KILL_LIMIT
+
+    def reset_chests(self):
+        self.chests = {c["id"]: {"ready": True, "reset_at": 0} for c in self.cur["chests"]}
+        self.items = {}
+
+    def add_item(self, w, x, z, ry, now):
+        self.item_seq += 1
+        iid = str(self.item_seq)
+        it = {"iid": iid, "w": w, "r": RARITY.get(w, 0), "p": [round(x, 2), 0.0, round(z, 2)], "ry": round(ry, 3), "t": now}
+        self.items[iid] = it
+        return {k: v for k, v in it.items() if k != "t"}
+
+    def loot_state(self):
+        return {"open": [cid for cid, st in self.chests.items() if not st["ready"]],
+                "items": [{k: v for k, v in it.items() if k != "t"} for it in self.items.values()]}
 
     def mode_info(self):
         m = self.match
@@ -636,6 +729,8 @@ async def spawn(R, p):
     p.p = [float(sx), 0.0, float(sz)]
     p.maxhp = float(MAX_HP + (50 if (not p.is_bot and p.profile and p.profile.data["loadout"].get("k") == "vest") else 0))
     p.hp, p.alive, p.respawn_at, p.streak = p.maxhp, True, None, 0
+    p.chest_w = set()
+    p.held = None
     p.prot_until = now + SPAWN_PROTECTION
     p.ry = math.atan2(sx, sz)
     if p.brain:
@@ -792,17 +887,73 @@ async def restart_match(R, next_map=True):
     M["state"] = "play"
     M["end_at"] = time.monotonic() + MATCH_TIME
     M["ts"] = {1: 0, 2: 0}
-    R.nades.clear(); R.drops.clear(); R.airs.clear(); R.uav.clear(); R.smokes.clear()
+    R.nades.clear(); R.drops.clear(); R.airs.clear(); R.uav.clear(); R.smokes.clear(); R.reset_chests()
     for p in R.players.values():
         p.k = p.d = p.streak = 0
         p.ks = {"uav": 0, "air": 0, "rain": 0}
         p.alive = False
     await sync_bots(R, quiet=True)
-    await R.broadcast({"t": "start", "tl": MATCH_TIME, "map": map_payload(R.cur),
+    await R.broadcast({"t": "start", "tl": MATCH_TIME, "map": map_payload(R.cur), "loot": R.loot_state(),
                        "teams": {str(p.id): p.team for p in R.players.values()}, **R.mode_info()})
     for p in list(R.players.values()):
         await spawn(R, p)
     await R.broadcast({"t": "scores", "list": R.scoreboard(), **R.mode_info()})
+
+
+def chest_roll(rnd=random):
+    def pick(pool):
+        ws = [RARITY_W[RARITY[w]] for w in pool]
+        return rnd.choices(pool, ws)[0]
+    items = [pick(STYLE_LONG), pick(STYLE_ASSAULT), pick(STYLE_CLOSE)]
+    rest = [w for w in RARITY if w not in items]
+    for _ in range(rnd.randint(1, 3)):
+        w = pick(rest)
+        items.append(w)
+        rest.remove(w)
+    rnd.shuffle(items)
+    return items
+
+
+async def open_chest(R, player, cid):
+    c = R.cur["chests"][cid] if 0 <= cid < len(R.cur["chests"]) else None
+    st = R.chests.get(cid)
+    if not c or not st or not st["ready"] or not player.alive or R.match["state"] != "play":
+        return
+    if math.hypot(player.p[0] - c["x"], player.p[2] - c["z"]) > 3.6:
+        return
+    now = time.monotonic()
+    st["ready"], st["reset_at"] = False, now + random.uniform(*CHEST_RESET)
+    ws = chest_roll()
+    n = len(ws)
+    out = []
+    for i, w in enumerate(ws):
+        a = c["ry"] + (i - (n - 1) / 2) * (2.3 / max(1, n - 1)) if n > 1 else c["ry"]
+        x, z = c["x"] + math.sin(a) * 2.5, c["z"] + math.cos(a) * 2.5
+        out.append(R.add_item(w, x, z, a + math.pi / 2, now))
+    if player.profile:
+        player.profile.stats["chests"] = player.profile.stats.get("chests", 0) + 1
+    await R.broadcast({"t": "chest_items", "id": cid, "by": player.id, "items": out})
+
+
+async def pickup_item(R, player, iid):
+    it = R.items.get(iid)
+    if not it or not player.alive or R.match["state"] != "play":
+        return
+    if math.hypot(player.p[0] - it["p"][0], player.p[2] - it["p"][2]) > 3.0:
+        return
+    del R.items[iid]
+    w = it["w"]
+    slot = WEAPONS[w]["slot"]
+    lo = player.profile.data["loadout"] if player.profile else {"p": "ar", "s": "pistol"}
+    held = getattr(player, "held", None) or {"p": lo.get("p", "ar"), "s": lo.get("s", "pistol")}
+    old = held.get(slot)
+    held[slot] = w
+    player.held = held
+    player.chest_w.add(w)
+    drop = None
+    if old and old != w:
+        drop = R.add_item(old, it["p"][0], it["p"][2], it["ry"], time.monotonic())
+    await R.broadcast({"t": "weapon_pickup", "iid": iid, "by": player.id, "w": w, "r": it["r"], "slot": slot, "drop": drop})
 
 
 async def handle_hit(R, att, m):
@@ -833,7 +984,7 @@ async def handle_hit(R, att, m):
         except (TypeError, ValueError):
             return
     elif w in WEAPONS and w != "rpg":
-        if tgt.id == att.id or not att.alive or (att.profile and not att.profile.unlocked(w)):
+        if tgt.id == att.id or not att.alive or (att.profile and not att.profile.unlocked(w) and w not in att.chest_w):
             return
         c = WEAPONS[w]
         key = (w, tgt.id)
@@ -1223,7 +1374,7 @@ async def ws_handler(request):
                 if R.private and R.host is None:
                     R.host = player.id
                 assign_human_teams(R)
-                await send_ws(ws, {"t": "welcome", "id": player.id, "map": map_payload(R.cur), "team": player.team,
+                await send_ws(ws, {"t": "welcome", "id": player.id, "map": map_payload(R.cur), "loot": R.loot_state(), "team": player.team,
                                    "players": [p.info() for p in R.players.values() if p.id != player.id],
                                    "tl": R.time_left(), "state": R.match["state"], "maxHp": MAX_HP,
                                    "room": R.room_info(), **R.mode_info()})
@@ -1280,7 +1431,7 @@ async def ws_handler(request):
                     kind = "frag"
                 p, v = vec3(m.get("p")), vec3(m.get("v"))
                 ok_kind = kind in ("frag", "semtex", "molotov", "smoke", "flash", "rpg")
-                if kind == "rpg" and player.profile and not player.profile.unlocked("rpg"):
+                if kind == "rpg" and player.profile and not player.profile.unlocked("rpg") and "rpg" not in player.chest_w:
                     ok_kind = False
                 if player.alive and p and v and nid and nid not in R.nades and ok_kind:
                     R.nades[nid] = {"owner": player.id, "t": time.monotonic(), "hit": {}, "kind": kind}
@@ -1294,6 +1445,13 @@ async def ws_handler(request):
                     if n["kind"] == "smoke":
                         R.smokes = [x for x in R.smokes if x[2] > time.monotonic()] + [(p[0], p[2], time.monotonic() + 11)]
                     await R.broadcast({"t": "boom", "id": nid, "p": p, "kind": n["kind"], "owner": player.id}, exclude=player.id)
+            elif t == "chest_open":
+                try:
+                    await open_chest(R, player, int(m.get("id", -1)))
+                except (TypeError, ValueError):
+                    pass
+            elif t == "weapon_pickup":
+                await pickup_item(R, player, str(m.get("iid", ""))[:12])
             elif t == "chat":
                 now = time.monotonic()
                 text = re.sub(r"[\x00-\x1f]", "", str(m.get("text", ""))).strip()[:120]
@@ -1366,6 +1524,15 @@ async def room_tick(R, dt, now):
         asyncio.create_task(run_airstrike(R, s))
     for key in [k for k, u in R.uav.items() if now > u]:
         del R.uav[key]
+    gone = [iid for iid, it in R.items.items() if now - it["t"] > CHEST_ITEM_LIFE]
+    for iid in gone:
+        del R.items[iid]
+    if gone:
+        await R.broadcast({"t": "weapon_gone", "ids": gone})
+    for cid, st in R.chests.items():
+        if not st["ready"] and now >= st["reset_at"]:
+            st["ready"] = True
+            await R.broadcast({"t": "chest_reset", "id": cid})
     for did, d in list(R.drops.items()):
         if now > d["until"]:
             del R.drops[did]
@@ -1407,6 +1574,14 @@ async def game_loop(app):
                 print(f"Erreur boucle de jeu ({R.code}) :", repr(e))
 
 
+@web.middleware
+async def cache_assets(request, handler):
+    resp = await handler(request)
+    if request.path.startswith("/static/assets/"):
+        resp.headers["Cache-Control"] = "public, max-age=2592000, immutable"
+    return resp
+
+
 async def index(request):
     return web.FileResponse(os.path.join(HERE, "static", "index.html"), headers={"Cache-Control": "no-cache"})
 
@@ -1441,6 +1616,7 @@ def main():
     app.router.add_get("/ws", ws_handler)
     app.router.add_get("/health", health)
     app.router.add_static("/static", os.path.join(HERE, "static"))
+    app.middlewares.append(cache_assets)
     app.on_startup.append(on_startup)
     print(f"  Toi              : http://localhost:{PORT}")
     print(f"  Amis (même Wi-Fi): http://{local_ip()}:{PORT}")

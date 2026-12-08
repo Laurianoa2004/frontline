@@ -59,6 +59,17 @@ devient l'hôte. La salle se ferme quand tout le monde est parti. 10 joueurs max
 
 ## 4. Nouveautés de combat
 
+### Graphismes réalistes et coffres d'armes (v9)
+- **Qualité moyenne et haute** : ciel photo (HDR) qui éclaire la scène, rendu « cinéma » (tone mapping ACES), brouillard réaliste, textures photo et de relief (terre craquelée, briques, enduit, pierres, bois, métal rouillé, asphalte, neige, sous-bois), sacs de sable empilés un par un, conteneurs à nervures, caisses arrondies, corniches, fenêtres (certaines éclairées en ville), flaques, cailloux, herbe sèche, colonne de fumée au loin, lampadaires allumés.
+- **Soldats animés** (repos, marche, course) en qualité moyenne et haute, avec un **brassard à la couleur de l'équipe** (et une bande sur le casque en mode équipes). En qualité basse : soldats en cubes avec sac à dos et brassard.
+- **Qualité haute** : halo lumineux (bloom), vignettage et léger grain.
+- **Qualité basse** : aussi légère qu'avant (dégradé de ciel, textures générées, pas de fichier lourd à télécharger).
+- **Effets** : douilles éjectées, impacts selon la matière (étincelles sur le métal, éclats de bois, poussière de pierre ou de terre, neige), trous de balle qui disparaissent, flamme du canon en étoile, explosions avec débris et fumée qui monte.
+- **Coffres d'armes** (4 à 5 par carte, halo doré) : approche-toi et appuie sur **E** (bouton OUVRIR sur téléphone). 4 à 6 armes sortent et s'étalent devant le coffre, avec leur nom et leur rareté : commune (blanc), rare (bleu), épique (violet), légendaire (or : Barrett, Minigun, RPG-7). Regarde une arme et appuie sur **E** pour l'échanger : ton ancienne arme reste au sol. Les armes non prises disparaissent après 30 s, le coffre se recharge en 60 à 90 s. Chaque coffre contient toujours une arme longue portée, une arme d'assaut et une arme de combat rapproché. L'arme d'un coffre est à toi jusqu'à ta prochaine mort, même si tu n'as pas encore le niveau.
+- **Armes rangées par style** dans l'Arsenal : Tireur d'élite / campeur, Assaut / rusher, Corps à corps, Lourd. Visée plus lente pour les snipers, plus rapide et plus précise en courant pour l'assaut et le corps à corps. Un tir à la tête au L115 ou au Barrett tue toujours.
+- **Nouvelles armes** : Remington 870 (fusil à pompe, niveau 3) et M14 EBR (DMR à lunette ×2 à ×4, niveau 9).
+- **Tours de tir** sur chaque carte (plate-forme à 4 m avec escalier et sacs de sable) pour les snipers.
+
 ### Arsenal étendu (v8)
 - **Nouvelles armes** : Uzi (niv. 2), Dragunov SVD à lunette (niv. 4), Glock 18 automatique (niv. 6), Vector (niv. 8), P90 (niv. 11), Magnum .44 (niv. 14), SCAR-H (niv. 15), **RPG-7** lance-roquettes (niv. 16), **AA-12** fusil à pompe automatique (niv. 20), **Minigun** (niv. 24, les canons doivent tourner avant de tirer, tu marches moins vite).
 - **Grenades** : touche **G** = grenade létale (Grenade, Semtex collante niv. 3, Cocktail Molotov niv. 9) ; touche **F** = grenade tactique (Fumigène qui aveugle aussi les robots, Grenade flash niv. 6). Sur téléphone : boutons GREN. et TACT.
