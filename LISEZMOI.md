@@ -59,6 +59,12 @@ devient l'hôte. La salle se ferme quand tout le monde est parti. 10 joueurs max
 
 ## 4. Nouveautés de combat
 
+### Ambiance cinéma (v10)
+- **Ville en ruine** : crépuscule bleu-vert, gratte-ciel géants en ruine avec fenêtres allumées et antennes, incendies avec flammes, lueurs et braises, cendres qui tombent, oiseaux qui tournent dans le ciel.
+- **Station arctique** : crépuscule rose et gris, neige beaucoup plus dense, forêt de sapins enneigés et arbres nus autour de la base, neige sur les toits et les caisses, feux de camp avec banc, poteaux électriques avec câbles.
+- **Étalonnage des couleurs** propre à chaque univers en qualité haute, fumée d'explosion plus réaliste.
+- **Soldats** : fusil tenu devant la poitrine et sac à dos ; brassard et bande de casque à la couleur de l'équipe.
+
 ### Graphismes réalistes et coffres d'armes (v9)
 - **Qualité moyenne et haute** : ciel photo (HDR) qui éclaire la scène, rendu « cinéma » (tone mapping ACES), brouillard réaliste, textures photo et de relief (terre craquelée, briques, enduit, pierres, bois, métal rouillé, asphalte, neige, sous-bois), sacs de sable empilés un par un, conteneurs à nervures, caisses arrondies, corniches, fenêtres (certaines éclairées en ville), flaques, cailloux, herbe sèche, colonne de fumée au loin, lampadaires allumés.
 - **Soldats animés** (repos, marche, course) en qualité moyenne et haute, avec un **brassard à la couleur de l'équipe** (et une bande sur le casque en mode équipes). En qualité basse : soldats en cubes avec sac à dos et brassard.
