@@ -192,6 +192,10 @@
   #hit{position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-13px;opacity:0}
   #hit i{position:absolute;left:12px;top:0;width:2px;height:8px;background:#fff;transform-origin:1px 13px;box-shadow:0 0 2px #000}
   #hit.kill i{background:#ff3b30}
+  #flashbang{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:5}
+  #tTact{right:calc(196px + env(safe-area-inset-right));bottom:94px}
+  #tRain{right:calc(344px + env(safe-area-inset-right));bottom:94px;background:rgba(216,49,49,.6)}
+  .ecard .ty{color:#c8d0b8;text-transform:none;letter-spacing:0;font-size:12px}
   #vig{position:absolute;inset:0;background:radial-gradient(ellipse at center,transparent 45%,rgba(160,0,0,.85) 100%);opacity:0}
   #scope{position:absolute;inset:0;background:radial-gradient(circle at center,transparent 0,transparent 41vh,rgba(0,0,0,.55) 41.5vh,#000 43vh)}
   #scope svg{position:absolute;left:50%;top:50%;width:86vh;height:86vh;transform:translate(-50%,-50%)}
@@ -318,6 +322,7 @@
             <b>Espace</b> devant un muret : escalade<br>
             <b>R</b> recharger · <b>G</b> grenade · <b>V</b> coup de couteau<br>
             <b>1 2 3 / molette</b> principale / secondaire / couteau<br>
+            <b>G</b> grenade létale · <b>F</b> fumigène ou flash · <b>7</b> pluie de missiles (série de 7)<br>
             <b>Tab</b> classement · <b>Échap</b> pause et équipement
           </div>
         </div>
@@ -326,6 +331,9 @@
     <div class="tab hidden" id="tab-arsenal">
       <h4>Arme principale</h4><div class="grid" id="gridP"></div>
       <h4>Arme secondaire</h4><div class="grid" id="gridS"></div>
+      <h4>Grenade létale (touche G)</h4><div class="grid" id="gridL"></div>
+      <h4>Grenade tactique (touche F)</h4><div class="grid" id="gridT"></div>
+      <h4>Atout</h4><div class="grid" id="gridK"></div>
       <p class="hint">Monte de niveau pour débloquer de nouvelles armes. Les camouflages de maîtrise se gagnent avec les éliminations : <b style="color:#7d9a5a">Forêt</b> (25), <b style="color:#b8bcc0">Urbain</b> (75), <b style="color:#e8b830">Or</b> (150).</p>
     </div>
     <div class="tab hidden" id="tab-defis"><div id="chList"></div></div>
@@ -339,6 +347,7 @@
   <div id="mapname"></div>
   <div id="feed"></div>
   <div id="vig"></div>
+  <div id="flashbang"></div>
   <div id="scope" class="hidden">
     <svg viewBox="-100 -100 200 200" fill="none">
       <line x1="-100" y1="0" x2="-14" y2="0" stroke="#000" stroke-width="1.6"/><line x1="14" y1="0" x2="100" y2="0" stroke="#000" stroke-width="1.6"/>
@@ -399,6 +408,8 @@
   <div class="tb sm" id="tChat">💬</div>
   <div class="tb hidden" id="tUav">DRONE</div>
   <div class="tb hidden" id="tAir">FRAPPE</div>
+  <div class="tb hidden" id="tRain">MISSILES</div>
+  <div class="tb" id="tTact">TACT.</div>
 </div>
 <div id="rotate"><div>📱</div>Tourne ton téléphone en mode paysage</div>
 
@@ -415,6 +426,7 @@
 
   <label>Arme principale</label><select id="selP"></select>
   <label>Arme secondaire</label><select id="selS"></select>
+  <label>Grenade létale · tactique · atout</label><div style="display:flex;gap:6px"><select id="selL"></select><select id="selT"></select><select id="selK"></select></div>
   <div class="hint" style="margin-top:6px">Le changement d'équipement s'applique à ta prochaine réapparition.</div>
   <label>Sensibilité souris : <span id="sensV2">1.0</span></label>
   <input type="range" id="sensIn2" min="0.2" max="3" step="0.1" value="1">
@@ -459,8 +471,30 @@ const WEAPONS = {
   pistol:  { name: 'M9', type: 'Pistolet', slot: 's', auto: false, rpm: 420, mag: 12, reserve: 60, reload: 1.4, spread: 0.02, ads: 0.006, recoil: 0.022, fov: 62, dmg: 34, range: 150, snd: 'pistol', speed: 1.05 },
   deagle:  { name: 'Desert Eagle', type: 'Pistolet lourd', slot: 's', auto: false, rpm: 220, mag: 7, reserve: 35, reload: 1.8, spread: 0.03, ads: 0.008, recoil: 0.05, fov: 60, dmg: 55, range: 200, snd: 'deagle', speed: 1.05 },
   knife:   { name: 'Couteau', type: 'Corps à corps', slot: 'k', melee: true, dmg: 150, speed: 1.1 },
+  uzi:     { name: 'Uzi', type: 'Mitraillette', slot: 'p', auto: true, rpm: 1050, mag: 32, reserve: 160, reload: 1.7, spread: 0.032, ads: 0.009, recoil: 0.007, fov: 62, dmg: 17, range: 150, snd: 'smg', speed: 1.12 },
+  svd:     { name: 'Dragunov SVD', type: 'Fusil de tireur d’élite', slot: 'p', auto: false, rpm: 270, mag: 10, reserve: 40, reload: 2.6, spread: 0.07, ads: 0.0008, recoil: 0.045, fov: 22, scope: true, zooms: [4, 6, 8], dmg: 62, range: 400, snd: 'deagle' },
+  glock:   { name: 'Glock 18', type: 'Pistolet automatique', slot: 's', auto: true, rpm: 1100, mag: 20, reserve: 100, reload: 1.4, spread: 0.034, ads: 0.012, recoil: 0.012, fov: 62, dmg: 18, range: 120, snd: 'pistol', speed: 1.05 },
+  vector:  { name: 'Vector', type: 'Mitraillette', slot: 'p', auto: true, rpm: 1000, mag: 30, reserve: 150, reload: 1.9, spread: 0.024, ads: 0.005, recoil: 0.006, fov: 60, dmg: 22, range: 200, snd: 'smg', speed: 1.08 },
+  p90:     { name: 'P90', type: 'Mitraillette', slot: 'p', auto: true, rpm: 900, mag: 50, reserve: 200, reload: 2.4, spread: 0.026, ads: 0.006, recoil: 0.007, fov: 60, dmg: 20, range: 200, snd: 'smg', speed: 1.06 },
+  revolver:{ name: 'Magnum .44', type: 'Revolver', slot: 's', auto: false, rpm: 130, mag: 6, reserve: 30, reload: 2.2, spread: 0.028, ads: 0.004, recoil: 0.07, fov: 58, dmg: 70, range: 220, snd: 'deagle', speed: 1.05 },
+  scar:    { name: 'SCAR-H', type: 'Fusil de combat', slot: 'p', auto: true, rpm: 570, mag: 20, reserve: 120, reload: 2.3, spread: 0.022, ads: 0.0025, recoil: 0.019, fov: 52, dmg: 36, range: 320, snd: 'ak' },
+  rpg:     { name: 'RPG-7', type: 'Lance-roquettes', slot: 's', auto: false, rpm: 40, mag: 1, reserve: 3, reload: 2.6, spread: 0.01, ads: 0.004, recoil: 0.09, fov: 55, dmg: 160, range: 300, snd: 'rocket', rocket: true, speed: 0.92 },
+  aa12:    { name: 'AA-12', type: 'Fusil à pompe automatique', slot: 'p', auto: true, rpm: 300, mag: 20, reserve: 60, reload: 3.0, spread: 0.07, ads: 0.05, recoil: 0.035, fov: 65, dmg: 13, pellets: 8, range: 24, snd: 'shotgun', speed: 0.95 },
+  minigun: { name: 'Minigun', type: 'Mitrailleuse rotative', slot: 'p', auto: true, rpm: 1700, mag: 300, reserve: 300, reload: 5.5, spread: 0.034, ads: 0.022, recoil: 0.005, fov: 60, dmg: 20, range: 260, snd: 'smg', speed: 0.72, spin: true },
 };
-const PRIMARIES = ['ar', 'smg', 'sniper', 'ak', 'shotgun', 'lmg', 'barrett'], SECONDARIES = ['pistol', 'deagle'];
+const PRIMARIES = ['ar', 'smg', 'uzi', 'sniper', 'svd', 'ak', 'vector', 'shotgun', 'p90', 'lmg', 'scar', 'barrett', 'aa12', 'minigun'], SECONDARIES = ['pistol', 'glock', 'deagle', 'revolver', 'rpg'];
+const EQUIP = {
+  frag:     { name: 'Grenade', slot: 'l', short: 'FRAG', desc: 'Explose après 2 secondes. Rebondit sur les murs.' },
+  semtex:   { name: 'Semtex', slot: 'l', short: 'SEMTEX', desc: 'Colle à ce qu’elle touche, explose vite.' },
+  molotov:  { name: 'Cocktail Molotov', slot: 'l', short: 'MOLOTOV', desc: 'Prend feu à l’impact : zone de flammes 7 s.' },
+  smoke:    { name: 'Fumigène', slot: 't', short: 'FUMI', desc: 'Gros nuage 10 s. Les robots ne voient plus à travers.' },
+  flash:    { name: 'Grenade flash', slot: 't', short: 'FLASH', desc: 'Aveugle ceux qui la regardent.' },
+  vest:     { name: 'Gilet pare-balles', slot: 'k', desc: '+50 points de vie (200 au lieu de 150).' },
+  sprinter: { name: 'Sprinteur', slot: 'k', desc: 'Tu cours 15 % plus vite.' },
+  hands:    { name: 'Main sûre', slot: 'k', desc: 'Rechargement 40 % plus rapide.' },
+  demo:     { name: 'Artificier', slot: 'k', desc: '+1 grenade létale et +1 tactique.' },
+};
+const LETHALS = ['frag', 'semtex', 'molotov'], TACTICALS = ['smoke', 'flash'], PERKS = ['vest', 'sprinter', 'hands', 'demo'];
 
 // ------------------------------------------------------------------ qualité graphique
 const IS_TOUCH = matchMedia('(pointer: coarse)').matches || (navigator.maxTouchPoints > 0 && 'ontouchstart' in window);
@@ -745,6 +779,7 @@ function audio() {
   return actx;
 }
 const SND = {
+  rocket: { f: 1800, d: 0.9, v: 0.9, low: 70 },
   ar: { f: 4200, d: 0.2, v: 0.55, low: 140 }, smg: { f: 5600, d: 0.14, v: 0.45, low: 170 }, ak: { f: 3500, d: 0.25, v: 0.62, low: 115 },
   sniper: { f: 3000, d: 0.75, v: 0.9, low: 85 }, barrett: { f: 2100, d: 1.1, v: 1.1, low: 55 }, shotgun: { f: 2500, d: 0.5, v: 0.9, low: 80 },
   pistol: { f: 5200, d: 0.15, v: 0.45, low: 190 }, deagle: { f: 3600, d: 0.32, v: 0.72, low: 105 }, boom: { f: 1300, d: 1.6, v: 1.2, low: 55 },
@@ -797,7 +832,7 @@ function changeZoom(dir) {
   const i = Math.max(0, Math.min(w.zooms.length - 1, zoomIdx[cur] + dir));
   if (i !== zoomIdx[cur]) { zoomIdx[cur] = i; beep(1500 + i * 200, .03, .06, 'sine'); }
 }
-let MAXHP = 150, roomInfo = null, ks = { uav: 0, air: 0 }, uavUntil = 0, protUntil = 0, chatOpen = false;
+let MAXHP = 150, roomInfo = null, ks = { uav: 0, air: 0, rain: 0 }, uavUntil = 0, protUntil = 0, chatOpen = false;
 const URL_ROOM = (new URLSearchParams(location.search).get('salle') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
 let roomChoice = URL_ROOM ? 'join' : 'pub';
 const inviteLink = code => `${location.origin}/?salle=${code}`;
@@ -887,7 +922,9 @@ function leanFree(side) {
 }
 
 // ------------------------------------------------------------------ armes en vue subjective
-let cur = 'ar', loadout = { p: 'ar', s: 'pistol' }, ammo = {}, grenades = 2, guns = {};
+let cur = 'ar', loadout = { p: 'ar', s: 'pistol', l: 'frag', t: 'smoke', k: 'vest' }, ammo = {}, grenades = 2, tacticals = 2, guns = {}, spin = 0, myMax = 150, blindT = 0;
+const perk = k => loadout.k === k;
+const nadeMax = () => 2 + (perk('demo') ? 1 : 0);
 let nextFire = 0, reloading = false, reloadEnd = 0, reloadStart = 0, switchT = 0, adsT = 0, kick = 0, sprinting = false, nextMelee = 0, meleeT = 0, flashTimer = 0;
 const slotOrder = () => [loadout.p, loadout.s, 'knife'];
 const flashTex = (() => {
@@ -964,6 +1001,63 @@ function buildGun(w) {
       add(bx(.01, .015, .01), metal, 0, big ? .06 : .052, big ? -.18 : -.15);
       mz = big ? -.2 : -.18; sightY = big ? .068 : .06; adsZ = -.42; arms = 'pistol'; break;
     }
+    case 'uzi': {
+      const b = camoMaterial(w, std(0x1e2022, .5, .5));
+      add(bx(.06, .09, .24), b, 0, 0, -.04); add(cyl(.01, .08), metal, 0, .01, -.2, Math.PI / 2); add(bx(.035, .2, .045), metal, 0, -.13, -.02, .05);
+      add(bx(.012, .012, .18), metal, .03, .0, .16); add(bx(.012, .012, .18), metal, -.03, .0, .16); add(bx(.025, .025, .03), metal, 0, .058, .0);
+      mz = -.25; sightY = .07; adsZ = -.4; break;
+    }
+    case 'vector': {
+      const b = camoMaterial(w, std(0x2d3033, .6, .3));
+      add(bx(.065, .11, .3), b, 0, -.01, -.06); add(bx(.06, .09, .1), b, 0, -.06, -.24, .5); add(cyl(.012, .12), metal, 0, .02, -.28, Math.PI / 2);
+      add(bx(.035, .17, .05), metal, 0, -.15, -.12, .15); add(bx(.045, .1, .05), poly, 0, -.09, .07, -.3); add(bx(.05, .07, .2), b, 0, -.02, .22);
+      add(bx(.03, .04, .09), metal, 0, .068, -.04); mz = -.35; sightY = .08; adsZ = -.42; break;
+    }
+    case 'p90': {
+      const b = camoMaterial(w, std(0x2a2c2a, .7, .1));
+      add(bx(.075, .13, .42), b, 0, -.02, -.02); add(bx(.05, .025, .3), std(0x6a6f60, .3, .1), 0, .06, -.05); add(cyl(.011, .08), metal, 0, .01, -.27, Math.PI / 2);
+      add(bx(.04, .07, .05), metal, 0, .1, -.02); mz = -.3; sightY = .115; adsZ = -.42; break;
+    }
+    case 'scar': {
+      const b = camoMaterial(w, std(0x9a8a62, .8));
+      add(bx(.075, .1, .44), b, 0, 0, -.05); add(bx(.07, .075, .22), b, 0, .0, -.38); add(cyl(.014, .22), metal, 0, .01, -.6, Math.PI / 2);
+      add(bx(.05, .15, .07), metal, 0, -.12, -.1, .12); add(bx(.045, .11, .05), poly, 0, -.08, .11, -.3); add(bx(.065, .09, .22), b, 0, -.01, .27);
+      add(bx(.035, .045, .08), metal, 0, .075, -.02); add(bx(.04, .02, .4), metal, 0, .055, -.15); mz = -.74; sightY = .095; break;
+    }
+    case 'svd': {
+      const b = camoMaterial(w, wood);
+      add(bx(.06, .085, .55), std(0x2c2c2c, .5, .5), 0, 0, -.1); add(bx(.065, .07, .3), b, 0, -.005, -.3); add(cyl(.012, .5), metal, 0, .01, -.68, Math.PI / 2);
+      add(cyl(.028, .28), metal, 0, .085, -.04, Math.PI / 2); add(cyl(.036, .05), metal, 0, .085, -.2, Math.PI / 2);
+      add(bx(.045, .12, .06), metal, 0, -.1, -.1, .25); add(bx(.05, .12, .2), b, 0, -.04, .28, .1); mz = -.94; sightY = .085; adsZ = -.3; break;
+    }
+    case 'aa12': {
+      const b = camoMaterial(w, std(0x2a2d2b, .6, .3));
+      add(bx(.08, .11, .5), b, 0, 0, -.06); add(cyl(.018, .3), metal, 0, .02, -.45, Math.PI / 2); add(cyl(.09, .07), std(0x3a3d35), 0, -.16, -.12, 0, 0, Math.PI / 2);
+      add(bx(.045, .11, .05), poly, 0, -.08, .12, -.3); add(bx(.07, .1, .22), b, 0, -.02, .3); add(bx(.03, .03, .06), metal, 0, .075, -.05);
+      mz = -.62; sightY = .09; adsZ = -.48; break;
+    }
+    case 'minigun': {
+      const b = camoMaterial(w, std(0x2b2d2f, .45, .6)), barrels = new THREE.Group();
+      for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; const o = new THREE.Mesh(cyl(.011, .55), metal); o.rotation.x = Math.PI / 2; o.position.set(Math.cos(a) * .035, Math.sin(a) * .035, 0); barrels.add(o); }
+      barrels.position.set(0, .0, -.5); g.add(barrels);
+      add(cyl(.06, .3), b, 0, 0, -.1, Math.PI / 2); add(bx(.14, .14, .16), std(0x4b5038), -.04, -.16, -.05); add(bx(.03, .12, .04), metal, 0, .1, -.05);
+      add(bx(.05, .12, .05), poly, 0, -.1, .12, -.3); mz = -.8; sightY = .14; adsZ = -.55;
+      g.userData.barrels = barrels; break;
+    }
+    case 'rpg': {
+      const tube = camoMaterial(w, std(0x4a5a3a, .8));
+      add(cyl(.045, .95), tube, 0, .03, -.15, Math.PI / 2); add(cyl(.06, .16), metal, 0, .03, .38, Math.PI / 2);
+      add(new THREE.ConeGeometry(.075, .2, 10), std(0x5a6b3a, .6), 0, .03, -.78, -Math.PI / 2); add(cyl(.035, .12), std(0x3a4a2a), 0, .03, -.62, Math.PI / 2);
+      add(bx(.04, .12, .05), poly, 0, -.07, .05, -.2); add(bx(.04, .12, .05), poly, 0, -.07, -.2, -.2); add(bx(.02, .05, .02), metal, 0, .1, -.2);
+      mz = -.6; sightY = .1; adsZ = -.45; break;
+    }
+    case 'glock': case 'revolver': {
+      const rev = w === 'revolver', b = camoMaterial(w, rev ? std(0x9aa0a6, .3, .9) : std(0x1d1f21, .6, .3));
+      add(bx(.045, .055, rev ? .28 : .2), b, 0, .02, rev ? -.1 : -.06); add(bx(.04, .12, .06), rev ? wood : poly, 0, -.06, .02, -.25);
+      if (rev) add(cyl(.032, .07), metal, 0, .01, -.01, Math.PI / 2); else add(bx(.03, .06, .03), metal, 0, -.13, .03, -.25);
+      add(bx(.01, .015, .01), metal, 0, .055, rev ? -.22 : -.15);
+      mz = rev ? -.26 : -.18; sightY = .062; adsZ = -.42; arms = 'pistol'; break;
+    }
     case 'knife': {
       add(bx(.02, .04, .2), std(0xd0d4d8, .2, 1), 0, 0, -.16); add(bx(.008, .02, .06), std(0xd0d4d8, .2, 1), 0, .012, -.28, .5);
       add(bx(.03, .05, .12), std(0x222222, .9), 0, 0, 0); add(bx(.06, .02, .02), metal, 0, 0, -.06);
@@ -980,8 +1074,8 @@ function buildGun(w) {
   }
   const muzzle = new THREE.Object3D(); muzzle.position.set(0, .01, mz); g.add(muzzle);
   const flash = new THREE.Sprite(new THREE.SpriteMaterial({ map: flashTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
-  flash.scale.set(w === 'shotgun' || w === 'barrett' ? .45 : .3, w === 'shotgun' || w === 'barrett' ? .45 : .3, 1); flash.visible = false; muzzle.add(flash);
-  g.userData = { muzzle, flash, adsPos: new THREE.Vector3(0, -sightY, adsZ), spr: 0 };
+  flash.scale.set(['shotgun', 'barrett', 'aa12', 'rpg'].includes(w) ? .45 : .3, w === 'shotgun' || w === 'barrett' ? .45 : .3, 1); flash.visible = false; muzzle.add(flash);
+  g.userData = { ...g.userData, muzzle, flash, adsPos: new THREE.Vector3(0, -sightY, adsZ), spr: 0 };
   g.visible = false; vmScene.add(g);
   return g;
 }
@@ -992,7 +1086,7 @@ function equip() {
   for (const k of slotOrder()) guns[k] = buildGun(k);
   ammo = {};
   for (const k of slotOrder()) if (!WEAPONS[k].melee) ammo[k] = { mag: WEAPONS[k].mag, reserve: WEAPONS[k].reserve };
-  grenades = 2; reloading = false; cur = loadout.p; switchT = 0.3;
+  grenades = tacticals = nadeMax(); reloading = false; cur = loadout.p; switchT = 0.3; spin = 0;
 }
 const HIP = new THREE.Vector3(0.17, -0.18, -0.5);
 
@@ -1123,42 +1217,108 @@ function updateFx(dt) {
 }
 // ------------------------------------------------------------------ grenades
 const nades = [], nadeGeo = new THREE.SphereGeometry(0.09, 10, 8), nadeMat = std(0x3d4a2c, 0.6);
+const NADE_MATS = { semtex: std(0x8a8f96, .5, .4), molotov: std(0x6a8a3a, .2), smoke: std(0x9aa0a0, .7), flash: std(0x3a3f6a, .5), rpg: std(0x5a6b3a, .6) };
+const rocketGeo = new THREE.ConeGeometry(0.07, 0.45, 8); rocketGeo.rotateX(-Math.PI / 2);
 let nadeCounter = 0;
 const ray = new THREE.Raycaster();
 function pointHits(p, r) {
   for (const c of nearby(p.x, p.z, 1)) if (p.x > c.minX - r && p.x < c.maxX + r && p.z > c.minZ - r && p.z < c.maxZ + r && p.y > c.minY - r && p.y < c.maxY + r) return true;
   return false;
 }
-function spawnNade(id, owner, p, v) {
-  const m = new THREE.Mesh(nadeGeo, nadeMat); m.castShadow = true; scene.add(m);
-  nades.push({ id, owner, pos: new THREE.Vector3().fromArray(p), vel: new THREE.Vector3().fromArray(v), t: 0, m });
+const FUSE = { frag: 2.3, semtex: 2.0, molotov: 6, smoke: 1.4, flash: 1.5, rpg: 5 };
+function spawnNade(id, owner, p, v, kind = 'frag') {
+  if (kind === 'nade') kind = 'frag';
+  const m = new THREE.Mesh(kind === 'rpg' ? rocketGeo : nadeGeo, NADE_MATS[kind] || nadeMat); m.castShadow = true; scene.add(m);
+  nades.push({ id, owner, kind, pos: new THREE.Vector3().fromArray(p), vel: new THREE.Vector3().fromArray(v), t: 0, m, stuck: false });
 }
-function throwNade() {
-  if (!P.alive || grenades <= 0 || matchState !== 'play') return;
-  grenades--;
+function throwNade(tact = false) {
+  if (!P.alive || matchState !== 'play') return;
+  if (tact ? tacticals <= 0 : grenades <= 0) return;
+  if (tact) tacticals--; else grenades--;
+  const kind = tact ? (loadout.t || 'smoke') : (loadout.l || 'frag');
   const dir = new THREE.Vector3(); camera.getWorldDirection(dir);
   const p = camera.position.clone().addScaledVector(dir, 0.6);
   const v = dir.multiplyScalar(17).add(new THREE.Vector3(0, 3.5, 0)).addScaledVector(new THREE.Vector3(P.vel.x, 0, P.vel.z), 0.5);
   const id = myId + '_' + (++nadeCounter);
-  spawnNade(id, myId, p.toArray(), v.toArray());
-  send({ t: 'nade', id, p: p.toArray().map(n => +n.toFixed(2)), v: v.toArray().map(n => +n.toFixed(2)) });
+  spawnNade(id, myId, p.toArray(), v.toArray(), kind);
+  send({ t: 'nade', id, kind, p: p.toArray().map(n => +n.toFixed(2)), v: v.toArray().map(n => +n.toFixed(2)) });
   beep(300, 0.05, 0.1, 'triangle');
+}
+function rocketHitsPlayer(n) {
+  for (const r of remotes.values()) if (r.alive && r.root.visible && !r.mate && n.owner === myId) {
+    const c = r.root.position; if (Math.hypot(c.x - n.pos.x, c.z - n.pos.z) < 0.7 && n.pos.y > c.y - 0.1 && n.pos.y < c.y + 1.9) return true;
+  }
+  return false;
 }
 function updateNades(dt) {
   for (let i = nades.length - 1; i >= 0; i--) {
     const n = nades[i]; n.t += dt; const h = dt / 4;
-    for (let s = 0; s < 4; s++) {
-      n.vel.y -= 20 * h;
+    let impact = false;
+    if (!n.stuck) for (let s = 0; s < 4 && !impact; s++) {
+      n.vel.y -= (n.kind === 'rpg' ? 1.5 : 20) * h;
       for (const ax of ['x', 'y', 'z']) {
         const old = n.pos[ax]; n.pos[ax] += n.vel[ax] * h;
-        if (ax === 'y' && n.pos.y < 0.09) { n.pos.y = 0.09; n.vel.y *= -0.35; n.vel.x *= 0.75; n.vel.z *= 0.75; continue; }
-        if (pointHits(n.pos, 0.09)) { n.pos[ax] = old; n.vel[ax] *= -0.35; }
+        const ground = ax === 'y' && n.pos.y < 0.09, wall = !ground && pointHits(n.pos, 0.09);
+        if (!ground && !wall) continue;
+        if (n.kind === 'semtex' || n.kind === 'molotov' || n.kind === 'rpg') {
+          n.pos[ax] = ground ? 0.09 : old; n.vel.set(0, 0, 0); n.stuck = true; impact = true;
+          if (n.kind === 'semtex' && n.owner === myId) beep(1400, 0.04, 0.08, 'square');
+          break;
+        }
+        if (ground) { n.pos.y = 0.09; n.vel.y *= -0.35; n.vel.x *= 0.75; n.vel.z *= 0.75; }
+        else { n.pos[ax] = old; n.vel[ax] *= -0.35; }
       }
+      if (n.kind === 'rpg' && !impact && rocketHitsPlayer(n)) { impact = true; n.stuck = true; }
     }
     n.m.position.copy(n.pos);
-    if (n.t >= 2.3) { explode(n); scene.remove(n.m); nades.splice(i, 1); }
+    if (n.kind === 'rpg') { if (n.vel.lengthSq() > 1) n.m.lookAt(n.pos.clone().add(n.vel)); burst(n.pos, 'smoke', 1, 0.5, 0.15, 0.7, 0.5); }
+    if (n.kind === 'semtex' && n.stuck) n.m.material.emissive?.setHex(Math.sin(n.t * 30) > 0 ? 0xff2010 : 0);
+    const due = (n.kind === 'molotov' || n.kind === 'rpg') ? impact || n.t >= FUSE[n.kind] : n.t >= FUSE[n.kind];
+    if (n.owner === myId) {
+      if (due) { explode(n); send({ t: 'boom', id: n.id, kind: n.kind, p: n.pos.toArray().map(v => +v.toFixed(2)) }); scene.remove(n.m); nades.splice(i, 1); }
+    } else if (n.t > 9) { scene.remove(n.m); nades.splice(i, 1); }
   }
 }
+function remoteBoom(m) {
+  const i = nades.findIndex(n => n.id === m.id);
+  let n = i >= 0 ? nades[i] : null;
+  if (n) { scene.remove(n.m); nades.splice(i, 1); n.pos.fromArray(m.p); }
+  else n = { id: m.id, owner: m.owner, kind: m.kind, pos: new THREE.Vector3().fromArray(m.p) };
+  n.kind = m.kind || n.kind; explode(n);
+}
+// zones de feu et de fumée
+const zones = [];
+const smokeMat = new THREE.MeshLambertMaterial({ color: 0xb8bcbc, transparent: true, opacity: 0.9, depthWrite: false });
+const smokeGeo = new THREE.SphereGeometry(1, 10, 8);
+function addSmoke(at) {
+  const g = new THREE.Group(); g.position.copy(at);
+  for (let k = 0; k < 9; k++) { const s = new THREE.Mesh(smokeGeo, smokeMat.clone()); s.position.set((Math.random() - .5) * 4.5, 0.6 + Math.random() * 2.2, (Math.random() - .5) * 4.5); s.userData.r = 1.6 + Math.random() * 1.2; s.scale.setScalar(0.2); g.add(s); }
+  scene.add(g); zones.push({ kind: 'smoke', g, t0: now, until: now + 10.5 });
+}
+function addFire(n, at) { zones.push({ kind: 'fire', at: at.clone(), t0: now, until: now + 7, owner: n.owner, id: n.id, next: 0 }); }
+function updateZones(dt) {
+  for (let i = zones.length - 1; i >= 0; i--) {
+    const z = zones[i], age = now - z.t0, left = z.until - now;
+    if (z.kind === 'smoke') {
+      for (const s of z.g.children) { s.scale.setScalar(s.userData.r * Math.min(1, age / 1.5)); s.material.opacity = 0.92 * Math.min(1, left / 1.5); s.rotation.y += dt * .2; }
+    } else {
+      for (let k = 0; k < 2; k++) burst(z.at.clone().add(new THREE.Vector3((Math.random() - .5) * 6, 0.1, (Math.random() - .5) * 6)), 'fire', 1, 1.5, 0.3, 0.5, -1.5);
+      if (Math.random() < dt * 2) burst(z.at, 'smoke', 1, 1, 0.8, 1.6, -1);
+      if (z.owner === myId && now >= z.next) {
+        z.next = now + 0.5;
+        const tg = [];
+        if (P.alive) tg.push([myId, P.pos]);
+        for (const r of remotes.values()) if (r.alive && !r.mate) tg.push([r.id, r.root.position]);
+        for (const [id, p] of tg) if (Math.hypot(p.x - z.at.x, p.z - z.at.z) < 3.5 && Math.abs(p.y - z.at.y) < 2) send({ t: 'hit', target: id, w: 'molotov', nade: z.id, dmg: 12 });
+      }
+      if (P.alive && Math.hypot(P.pos.x - z.at.x, P.pos.z - z.at.z) < 3.5) shake = Math.max(shake, 0.1);
+    }
+    if (left <= 0) { if (z.g) { scene.remove(z.g); z.g.children.forEach(s => s.material.dispose()); } zones.splice(i, 1); }
+  }
+  if (blindT > 0) blindT = Math.max(0, blindT - dt);
+  S('flashbang', 'opacity', Math.min(1, blindT / 1.2).toFixed(2));
+}
+function clearZones() { for (const z of zones) if (z.g) scene.remove(z.g); zones.length = 0; blindT = 0; }
 function boomFx(at, big = 1) {
   burst(at, 'fire', 18 * big, 9 * big, 0.25 * big, 0.35, 3 * big); burst(at, 'smoke', 14 * big, 4 * big, 0.6 * big, 1.3, 1.5); burst(at, 'dust', 16 * big, 10 * big, 0.12, 0.8, 5);
   flashLight.position.copy(at); flashLight.intensity = 120 * big;
@@ -1188,16 +1348,37 @@ function updateDropsMarks(dt) {
 }
 function explode(n) {
   const at = n.pos.clone().add(new THREE.Vector3(0, 0.15, 0));
-  boomFx(at);
+  const kind = n.kind || 'frag';
+  if (kind === 'smoke') { addSmoke(n.pos); burst(at, 'smoke', 10, 3, 0.8, 1.5, 0.5); const s = spatial(at); bang('boom', s.vol * 0.3, s.pan); return; }
+  if (kind === 'flash') {
+    burst(at, 'spark', 20, 8, 0.05, 0.3, 2); flashLight.position.copy(at); flashLight.intensity = 200;
+    const s = spatial(at); bang('boom', s.vol * 0.8, s.pan);
+    if (P.alive) {
+      const d = camera.position.distanceTo(at);
+      ray.set(camera.position, at.clone().sub(camera.position).normalize()); ray.far = d;
+      if (d < 22 && !ray.intersectObjects(mapMeshes, false).length) {
+        const dir = new THREE.Vector3(); camera.getWorldDirection(dir);
+        const facing = dir.dot(at.clone().sub(camera.position).normalize());
+        blindT = Math.max(blindT, (1 - d / 22) * (facing > 0.2 ? 4 : 1.5) + 0.4);
+        beep(3200, 1.2, 0.05, 'sine');
+      }
+    }
+    return;
+  }
+  if (kind === 'molotov') {
+    burst(at, 'fire', 25, 5, 0.3, 0.6, 2); const s = spatial(at); bang('boom', s.vol * 0.5, s.pan);
+    addFire(n, n.pos); return;
+  }
+  boomFx(at, kind === 'rpg' ? 1.3 : 1);
   if (n.owner !== myId) return;
-  const R = 7, targets = [];
+  const R = kind === 'rpg' ? 6.5 : 7, maxD = { semtex: 140, rpg: 160 }[kind] || 130, targets = [];
   if (P.alive) targets.push({ id: myId, c: P.pos.clone().add(new THREE.Vector3(0, 0.9, 0)) });
   for (const r of remotes.values()) if (r.alive && !r.mate) targets.push({ id: r.id, c: r.root.position.clone().add(new THREE.Vector3(0, 0.9, 0)) });
   for (const t of targets) {
     const d = t.c.distanceTo(at); if (d > R) continue;
     ray.set(at, t.c.clone().sub(at).normalize()); ray.far = d;
     if (ray.intersectObjects(mapMeshes, false).length) continue;
-    send({ t: 'hit', target: t.id, w: 'nade', nade: n.id, dmg: Math.round(130 * (1 - d / R) + 10) });
+    send({ t: 'hit', target: t.id, w: kind, nade: n.id, dmg: Math.round((maxD - 10) * (1 - d / R) + 10) });
     if (t.id !== myId) showHit(false);
   }
 }
@@ -1220,8 +1401,10 @@ function fire() {
   if (w.melee) { melee(); return; }
   const st = ammo[cur];
   if (!P.alive || reloading || switchT > 0 || meleeT > 0 || now < nextFire || matchState !== 'play') return;
+  if (w.spin && spin < 0.55) return;
   if (st.mag <= 0) { beep(900, 0.03, 0.12); nextFire = now + 0.3; if (st.reserve > 0) startReload(); return; }
-  st.mag--; nextFire = now + 60 / w.rpm; sprinting = false;
+  st.mag--; nextFire = now + 60 / (w.rpm * (w.spin ? 0.45 + 0.55 * spin : 1)); sprinting = false;
+  if (w.rocket) { fireRocket(); return; }
   const base = new THREE.Vector3(); camera.getWorldDirection(base);
   const sp = Math.max(currentSpread(), w.pellets ? 0.035 : 0);
   const targets = hitTargets(), per = {}, ends = [];
@@ -1254,6 +1437,20 @@ function fire() {
   bang(w.snd, 1, 0);
   if (st.mag === 0 && st.reserve > 0) setTimeout(() => { if (ammo[cur] === st && st.mag === 0) startReload(); }, 250);
 }
+function fireRocket() {
+  const w = WEAPONS[cur], st = ammo[cur];
+  const dir = new THREE.Vector3(); camera.getWorldDirection(dir);
+  const sp = currentSpread(); dir.x += (Math.random() - .5) * sp; dir.y += (Math.random() - .5) * sp; dir.normalize();
+  const p = camera.position.clone().addScaledVector(dir, 0.9);
+  const v = dir.multiplyScalar(46);
+  const id = myId + '_' + (++nadeCounter);
+  spawnNade(id, myId, p.toArray(), v.toArray(), 'rpg');
+  send({ t: 'nade', id, kind: 'rpg', p: p.toArray().map(n => +n.toFixed(2)), v: v.toArray().map(n => +n.toFixed(2)) });
+  P.pitch = Math.min(1.5, P.pitch + w.recoil); kick = 1.4; shake = Math.max(shake, 0.35);
+  flashLight.position.copy(camera.position); flashLight.intensity = 40;
+  bang('rocket', 1, 0);
+  if (st.mag === 0 && st.reserve > 0) setTimeout(() => { if (ammo[cur] === st && st.mag === 0) startReload(); }, 350);
+}
 function melee() {
   if (!P.alive || now < nextMelee || matchState !== 'play') return;
   nextMelee = now + 0.55; meleeT = 0.32; reloading = false; swish();
@@ -1268,8 +1465,9 @@ function melee() {
 function startReload() {
   const w = WEAPONS[cur], st = ammo[cur];
   if (!st || reloading || st.mag >= w.mag || st.reserve <= 0 || !P.alive) return;
-  reloading = true; reloadStart = now; reloadEnd = now + w.reload;
-  beep(500, 0.04, 0.12, 'triangle'); setTimeout(() => beep(700, 0.04, 0.12, 'triangle'), w.reload * 600);
+  const rt = w.reload * (perk('hands') ? 0.6 : 1);
+  reloading = true; reloadStart = now; reloadEnd = now + rt;
+  beep(500, 0.04, 0.12, 'triangle'); setTimeout(() => beep(700, 0.04, 0.12, 'triangle'), rt * 600);
 }
 function switchWeapon(k) {
   if (k === cur || !guns[k]) return;
@@ -1351,17 +1549,17 @@ function updateHud(dt) {
   T('aName', `${w.name} · ${w.type}`);
   if (st) { T('aMag', st.mag); T('aRes', st.reserve); S('aMag', 'color', st.mag <= Math.ceil(w.mag * 0.25) ? '#ff5a4e' : '#fff'); }
   else { T('aMag', '∞'); T('aRes', '—'); S('aMag', 'color', '#fff'); }
-  T('aNade', 'GRENADES ' + '●'.repeat(grenades) + '○'.repeat(2 - grenades));
+  T('aNade', `G ${EQUIP[loadout.l]?.short || 'FRAG'} ${'●'.repeat(grenades)}${'○'.repeat(Math.max(0, nadeMax() - grenades))} · F ${EQUIP[loadout.t]?.short || 'FUMI'} ${'●'.repeat(tacticals)}${'○'.repeat(Math.max(0, nadeMax() - tacticals))}` + (WEAPONS[cur].spin && spin < 0.55 && mouseHeld ? ' · LANCEMENT…' : ''));
   H('slots', slotOrder().map((k, i) => k === cur ? `<b>${i + 1} ${esc(WEAPONS[k].name)}</b>` : `${i + 1} ${esc(WEAPONS[k].name)}`).join(' · '));
-  C('reloadHint', 'hidden', !(P.alive && st && st.mag <= Math.ceil(w.mag * 0.25) && !reloading && st.reserve > 0));
-  S('hpfill', 'width', Math.round(P.hp / MAXHP * 100) + '%'); S('hpfill', 'background', P.hp < MAXHP * .3 ? '#ff5a4e' : '#e8e8e8'); T('hplbl', `SANTÉ ${Math.ceil(P.hp)}`);
+  C('reloadHint', 'hidden', !(P.alive && st && (w.mag > 1 ? st.mag <= Math.ceil(w.mag * 0.25) : st.mag === 0) && !reloading && st.reserve > 0));
+  S('hpfill', 'width', Math.round(P.hp / myMax * 100) + '%'); S('hpfill', 'background', P.hp < myMax * .3 ? '#ff5a4e' : '#e8e8e8'); T('hplbl', `SANTÉ ${Math.ceil(P.hp)}`);
   C('prot', 'hidden', !(P.alive && now < protUntil));
   const stTxt = !P.alive ? '' : MV.mantle ? '⤴ ESCALADE' : MV.slideT > 0 ? '» GLISSADE' : ['🧍 DEBOUT', '🧎 ACCROUPI', '🛌 ALLONGÉ'][P.cs || 0] + (Math.abs(MV.lean) > 0.3 ? (MV.lean > 0 ? ' · PENCHÉ ▶' : ' · ◀ PENCHÉ') : '');
   T('stance', stTxt);
-  const ksTxt = (ks.uav ? `<div class="ready">[4] DRONE ESPION ×${ks.uav}</div>` : '') + (ks.air ? `<div class="ready">[5] FRAPPE AÉRIENNE ×${ks.air}</div>` : '') +
-    (streak < 5 ? `<div class="prog">Série ${streak} · ${streak < 3 ? 'drone à 3' : 'frappe à 5'}</div>` : '') + (now < uavUntil ? `<div class="ready">📡 DRONE ACTIF ${Math.ceil(uavUntil - now)} s</div>` : '');
+  const ksTxt = (ks.uav ? `<div class="ready">[4] DRONE ESPION ×${ks.uav}</div>` : '') + (ks.air ? `<div class="ready">[5] FRAPPE AÉRIENNE ×${ks.air}</div>` : '') + (ks.rain ? `<div class="ready">[7] PLUIE DE MISSILES ×${ks.rain}</div>` : '') +
+    (streak < 7 ? `<div class="prog">Série ${streak} · ${streak < 3 ? 'drone à 3' : streak < 5 ? 'frappe à 5' : 'missiles à 7'}</div>` : '') + (now < uavUntil ? `<div class="ready">📡 DRONE ACTIF ${Math.ceil(uavUntil - now)} s</div>` : '');
   H('ksHud', ksTxt);
-  S('vig', 'opacity', P.alive ? (Math.max(0, (MAXHP * .7 - P.hp) / (MAXHP * .7))).toFixed(2) : '0');
+  S('vig', 'opacity', P.alive ? (Math.max(0, (myMax * .7 - P.hp) / (myMax * .7))).toFixed(2) : '0');
   const sp = Math.round(currentSpread() * 900 + 6), ch = E('cross').children;
   if (_sty.get('sp') !== sp) { _sty.set('sp', sp); ch[0].style.top = -(sp + 9) + 'px'; ch[1].style.top = sp + 'px'; ch[2].style.left = -(sp + 9) + 'px'; ch[3].style.left = sp + 'px'; }
   S('cross', 'opacity', (adsT > 0.5 || sprinting || !P.alive) ? '0' : '1');
@@ -1421,13 +1619,21 @@ function renderProfile() {
       ${locked ? `<div class="lock">🔒 NIVEAU ${lvl}<small>${esc(W.name)}</small></div>` : ''}</div>`;
   };
   $('gridP').innerHTML = PRIMARIES.map(card).join(''); $('gridS').innerHTML = SECONDARIES.map(card).join('');
+  const ecard = (e) => {
+    const E_ = EQUIP[e], lvl = p.unlocks[e] || 1, locked = p.level < lvl, sel = (p.loadout[E_.slot] || '') === e;
+    return `<div class="wcard ecard ${sel ? 'on' : ''}" data-w="${e}"><div class="n">${esc(E_.name)}</div><div class="ty">${esc(E_.desc)}</div>
+      ${locked ? `<div class="lock">🔒 NIVEAU ${lvl}<small>${esc(E_.name)}</small></div>` : ''}</div>`;
+  };
+  $('gridL').innerHTML = LETHALS.map(ecard).join(''); $('gridT').innerHTML = TACTICALS.map(ecard).join(''); $('gridK').innerHTML = PERKS.map(ecard).join('');
   for (const el of document.querySelectorAll('.wcard')) el.onclick = () => {
-    const w = el.dataset.w, W = WEAPONS[w]; if (p.level < p.unlocks[w]) return;
+    const w = el.dataset.w, W = WEAPONS[w] || EQUIP[w]; if (p.level < (p.unlocks[w] || 1)) return;
     send({ t: 'loadout', [W.slot]: w });
   };
   // sélecteurs de pause
   const opts = (list, slot) => list.map(w => `<option value="${w}" ${p.level < p.unlocks[w] ? 'disabled' : ''} ${p.loadout[slot] === w ? 'selected' : ''}>${esc(WEAPONS[w].name)}${p.level < p.unlocks[w] ? ` (niveau ${p.unlocks[w]})` : ''}</option>`).join('');
   $('selP').innerHTML = opts(PRIMARIES, 'p'); $('selS').innerHTML = opts(SECONDARIES, 's');
+  const eopts = (list, slot) => list.map(w => `<option value="${w}" ${p.level < (p.unlocks[w] || 1) ? 'disabled' : ''} ${p.loadout[slot] === w ? 'selected' : ''}>${esc(EQUIP[w].name)}${p.level < (p.unlocks[w] || 1) ? ` (niv. ${p.unlocks[w]})` : ''}</option>`).join('');
+  $('selL').innerHTML = eopts(LETHALS, 'l'); $('selT').innerHTML = eopts(TACTICALS, 't'); $('selK').innerHTML = eopts(PERKS, 'k');
   // défis
   $('chList').innerHTML = p.challenges.map(c => `<div class="ch ${c.tier >= 3 ? 'done' : ''}"><div class="tier">${ROMAN[Math.min(3, c.tier + (c.tier < 3 ? 1 : 0))]}<small>${c.tier >= 3 ? 'TERMINÉ' : 'PALIER'}</small></div>
     <div class="body"><div class="nm">${esc(c.name)}</div><div class="ds">${esc(c.desc)} — ${c.progress} / ${c.target}</div><div class="pb"><b style="width:${c.progress / c.target * 100}%"></b></div></div>
@@ -1448,6 +1654,7 @@ for (const b of document.querySelectorAll('.tabs button')) b.onclick = () => {
 };
 $('selP').onchange = () => send({ t: 'loadout', p: $('selP').value });
 $('selS').onchange = () => send({ t: 'loadout', s: $('selS').value });
+for (const k of ['L', 'T', 'K']) $('sel' + k).onchange = () => send({ t: 'loadout', [k.toLowerCase()]: $('sel' + k).value });
 
 // ------------------------------------------------------------------ réseau
 let ws = null, sendAcc = 0;
@@ -1467,7 +1674,7 @@ function handle(m) {
     case 'profile': profile = m; renderProfile(); if (!inGame) $('playBtn').disabled = false; break;
     case 'welcome':
       myId = m.id; timeLeft = m.tl; matchState = m.state; applyMode(m); myTeam = m.team || 0;
-      if (m.maxHp) MAXHP = m.maxHp; roomInfo = m.room || null; ks = { uav: 0, air: 0 };
+      if (m.maxHp) MAXHP = m.maxHp; roomInfo = m.room || null; ks = { uav: 0, air: 0, rain: 0 };
       buildMap(m.map);
       for (const p of m.players) addRemote(p);
       startGame();
@@ -1494,8 +1701,9 @@ function handle(m) {
     case 'ks':
       ks = m.ks;
       if (m.earned === 'uav') { toast('', 'SÉRIE DE 3', 'Drone espion disponible', IS_TOUCH ? 'Bouton DRONE' : 'Appuie sur 4'); fanfare(); }
+      if (m.earned === 'rain') { toast('', 'SÉRIE DE 7', 'Pluie de missiles disponible', IS_TOUCH ? 'Bouton MISSILES' : 'Appuie sur 7'); fanfare(); }
       if (m.earned === 'air') { toast('', 'SÉRIE DE 5', 'Frappe aérienne disponible', IS_TOUCH ? 'Vise un endroit puis bouton FRAPPE' : 'Vise un endroit puis appuie sur 5'); fanfare(); }
-      $('tUav').classList.toggle('hidden', !ks.uav); $('tAir').classList.toggle('hidden', !ks.air);
+      $('tUav').classList.toggle('hidden', !ks.uav); $('tAir').classList.toggle('hidden', !ks.air); $('tRain').classList.toggle('hidden', !ks.rain);
       break;
     case 'uav': {
       const mine = m.owner === myId || (mode !== 'ffa' && m.team && m.team === myTeam);
@@ -1517,7 +1725,7 @@ function handle(m) {
       removeDrop(m.id);
       if (m.by === myId) {
         for (const k in ammo) ammo[k].reserve = Math.max(ammo[k].reserve, WEAPONS[k].reserve);
-        grenades = 2; beep(880, .08, .12, 'triangle'); setTimeout(() => beep(1320, .1, .12, 'triangle'), 90);
+        grenades = tacticals = nadeMax(); beep(880, .08, .12, 'triangle'); setTimeout(() => beep(1320, .1, .12, 'triangle'), 90);
         xpPopup([['Ravitaillement : +50 PV, munitions', 0]]);
       }
       break;
@@ -1541,7 +1749,7 @@ function handle(m) {
       break;
     case 'spawn':
       if (m.id === myId) {
-        P.pos.fromArray(m.p); P.vel.set(0, 0, 0); P.yaw = m.ry; P.pitch = 0; P.hp = MAXHP; P.alive = true; protUntil = now + (m.prot || 0); P.crouch = P.prone = false; P.cs = 0; MV.stance = 0; MV.slideT = 0; MV.lean = 0; MV.mantle = null; P.eye = 1.65;
+        P.pos.fromArray(m.p); P.vel.set(0, 0, 0); P.yaw = m.ry; P.pitch = 0; P.hp = myMax = (m.hp || MAXHP); P.alive = true; protUntil = now + (m.prot || 0); P.crouch = P.prone = false; P.cs = 0; MV.stance = 0; MV.slideT = 0; MV.lean = 0; MV.mantle = null; P.eye = 1.65;
         equip(); streak = 0; $('death').classList.add('hidden');
       } else {
         const r = remotes.get(m.id); if (!r) break;
@@ -1555,12 +1763,13 @@ function handle(m) {
       const s = spatial(a); bang(WEAPONS[m.w]?.snd || 'ar', s.vol, s.pan);
       break;
     }
-    case 'nade': spawnNade(m.id, m.owner, m.p, m.v); break;
+    case 'nade': spawnNade(m.id, m.owner, m.p, m.v, m.kind); break;
+    case 'boom': remoteBoom(m); break;
     case 'dmg':
       if (m.target === myId) { P.hp = m.hp; if (m.from !== myId) damageIndicator(m.from); shake = Math.max(shake, 0.25); beep(120, 0.08, 0.15, 'sawtooth'); }
       break;
     case 'kill': {
-      const wName = m.w === 'nade' ? 'GRENADE' : (WEAPONS[m.w]?.name || m.w).toUpperCase();
+      const wName = ({ nade: 'GRENADE', frag: 'GRENADE', semtex: 'SEMTEX', molotov: 'MOLOTOV', air: 'FRAPPE AÉRIENNE', rain: 'MISSILES' })[m.w] || (WEAPONS[m.w]?.name || m.w).toUpperCase();
       if (m.killer === m.victim) feed(`${nameHtml(m.victim)} <span class="w">s'est fait exploser</span>`);
       else feed(`${nameHtml(m.killer)} <span class="w">[${esc(wName)}${m.head ? ' · TÊTE' : ''}]</span> ${nameHtml(m.victim)}`);
       const r = remotes.get(m.victim);
@@ -1596,11 +1805,11 @@ function handle(m) {
       $('end').classList.remove('hidden');
       break;
     case 'start':
-      matchState = 'play'; timeLeft = m.tl; $('end').classList.add('hidden'); ks = { uav: 0, air: 0 }; uavUntil = 0;
+      matchState = 'play'; timeLeft = m.tl; $('end').classList.add('hidden'); ks = { uav: 0, air: 0, rain: 0 }; uavUntil = 0;
       $('tUav').classList.add('hidden'); $('tAir').classList.add('hidden');
       for (const id of [...drops.keys()]) removeDrop(id);
       for (const r of remotes.values()) { r.alive = false; r.root.visible = false; }
-      for (const n of nades) scene.remove(n.m); nades.length = 0;
+      for (const n of nades) scene.remove(n.m); nades.length = 0; clearZones();
       applyMode(m);
       if (m.map) buildMap(m.map);
       if (m.teams) setTeams(m.teams);
@@ -1641,7 +1850,7 @@ function updatePlayer(dt) {
   let str = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
   if (touch.jx || touch.jy) { fwd = -touch.jy; str = touch.jx; }
   sprinting = (!!keys.ShiftLeft || touch.jy < -0.93) && fwd > 0.5 && adsT < 0.3 && cs === 0 && !mouseHeld && !reloading;
-  let speed = 5.4 * (WEAPONS[cur].speed || 1); if (sprinting) speed *= 1.52; if (cs === 1) speed = 2.7; if (cs === 2) speed = 1.25; if (adsHeld) speed = Math.min(speed, cs === 2 ? 0.8 : 3.4);
+  let speed = 5.4 * (WEAPONS[cur].speed || 1) * (perk('sprinter') ? 1.15 : 1) * (WEAPONS[cur].spin && spin > 0.3 ? 0.75 : 1); if (sprinting) speed *= 1.52; if (cs === 1) speed = 2.7; if (cs === 2) speed = 1.25; if (adsHeld) speed = Math.min(speed, cs === 2 ? 0.8 : 3.4);
   const sy = Math.sin(P.yaw), cy = Math.cos(P.yaw);
   let wx = -sy * fwd + cy * str, wz = -cy * fwd - sy * str; const l = Math.hypot(wx, wz); if (l > 1) { wx /= l; wz /= l; }
   const k = Math.min(1, (P.onGround ? 12 : 2.5) * dt);
@@ -1686,6 +1895,11 @@ function updateWeapon(dt) {
   if (!P.alive) return;
   g.visible = !showKnife && !(w.scope && adsT > 0.9);
   if (showKnife) knife.visible = true;
+  if (w.spin) {
+    spin = mouseHeld && !reloading ? Math.min(1, spin + dt * 1.5) : Math.max(0, spin - dt * 1.2);
+    if (g.userData.barrels) g.userData.barrels.rotation.z += dt * spin * 40;
+    if (mouseHeld && spin < 0.55 && Math.random() < dt * 12) beep(90 + spin * 160, 0.05, 0.05, 'sawtooth');
+  } else spin = 0;
   if (mouseHeld && w.auto) fire();
   if (reloading && now >= reloadEnd) { const st = ammo[cur], take = Math.min(w.mag - st.mag, st.reserve); st.mag += take; st.reserve -= take; reloading = false; }
   switchT = Math.max(0, switchT - dt); meleeT = Math.max(0, meleeT - dt);
@@ -1762,7 +1976,7 @@ function loop() {
   const t = performance.now(), raw = (t - last) / 1000; const dt = Math.min(raw, 0.05); last = t; now = t / 1000;
   adaptResolution(raw);
   if (inGame) {
-    updatePlayer(dt); updateWeapon(dt); updateRemotes(dt); updateNades(dt); updateFx(dt); updateDropsMarks(dt); updateSnow(dt); updateHud(dt);
+    updatePlayer(dt); updateWeapon(dt); updateRemotes(dt); updateNades(dt); updateZones(dt); updateFx(dt); updateDropsMarks(dt); updateSnow(dt); updateHud(dt);
     sendAcc += dt;
     if (sendAcc > 0.05 && P.alive) {
       sendAcc = 0;
@@ -1825,7 +2039,9 @@ addEventListener('keydown', e => {
   keys[e.code] = true;
   if (!P.alive) return;
   if (e.code === 'KeyR') startReload();
-  if (e.code === 'KeyG') throwNade();
+  if (e.code === 'KeyG') throwNade(false);
+  if (e.code === 'KeyF') throwNade(true);
+  if (e.code === 'Digit7') useKs('rain');
   if (e.code === 'KeyV') melee();
   if (e.code === 'KeyC' && !e.repeat) toggleCrouch();
   if (e.code === 'KeyX' && !e.repeat) toggleProne();
@@ -1845,7 +2061,7 @@ addEventListener('blur', () => { for (const k in keys) keys[k] = false; mouseHel
 // ------------------------------------------------------------------ séries, chat, salle
 function useKs(k) {
   if (!P.alive || !ks[k] || matchState !== 'play') return;
-  if (k === 'uav') { send({ t: 'ks', k }); return; }
+  if (k === 'uav' || k === 'rain') { send({ t: 'ks', k }); return; }
   const dir = new THREE.Vector3(); camera.getWorldDirection(dir);
   ray.set(camera.position, dir); ray.far = 160;
   const h = ray.intersectObjects(mapMeshes, false);
@@ -1975,7 +2191,9 @@ if (IS_TOUCH) {
   }
   tbtn('tJump', () => { if (canAct()) touch.jumpUntil = now + 0.25; });
   tbtn('tReload', () => { if (canAct()) startReload(); });
-  tbtn('tNade', () => { if (canAct()) throwNade(); });
+  tbtn('tNade', () => { if (canAct()) throwNade(false); });
+  tbtn('tTact', () => { if (canAct()) throwNade(true); });
+  tbtn('tRain', () => { if (canAct()) useKs('rain'); });
   tbtn('tKnife', () => { if (canAct()) melee(); });
   tbtn('tSwap', () => { if (!canAct()) return; const o = slotOrder(); switchWeapon(cur === o[0] ? o[1] : o[0]); });
   tbtn('tBoard', () => {
@@ -2052,7 +2270,7 @@ function play() {
 $('playBtn').onclick = play;
 $('nameIn').addEventListener('keydown', e => { if (e.key === 'Enter') play(); });
 
-if (location.hash === '#debug') window.__fl = { P, remotes, fire, melee, throwNade, setAds: v => adsHeld = v, setLocked: v => locked = v, sw: switchWeapon, get cur() { return cur; }, get profile() { return profile; }, mv: MV, eq: (p, s) => { profile.loadout = { p, s }; equip(); }, pdbg: () => { const out = []; for (let i = 0; i < PMAX; i++) if (pLife[i] > 0) out.push([i, +pSize[i].toFixed(2), +pPos[i*3+1].toFixed(1), pGrav[i]]); return { active: out.length, big: out.filter(o => o[1] > .4) }; }, lockScale: () => { Q.scaleMin = rScale; }, get q() { return QLEVEL; }, get info() { return { calls: renderer.info.render.calls, tris: renderer.info.render.triangles }; } };
+if (location.hash === '#debug') window.__fl = { P, remotes, fire, melee, throwNade, setAds: v => adsHeld = v, setLocked: v => locked = v, sw: switchWeapon, get cur() { return cur; }, get profile() { return profile; }, mv: MV, eq: (p, s, l = 'frag', t = 'smoke', k = 'vest') => { profile.loadout = { p, s, l, t, k }; equip(); }, get ammo() { return ammo; }, get spin() { return spin; }, get blind() { return blindT; }, get zones() { return zones.length; }, get nades() { return nades.map(n => n.kind); }, get hpMax() { return myMax; }, setMouse: v => mouseHeld = v, pdbg: () => { const out = []; for (let i = 0; i < PMAX; i++) if (pLife[i] > 0) out.push([i, +pSize[i].toFixed(2), +pPos[i*3+1].toFixed(1), pGrav[i]]); return { active: out.length, big: out.filter(o => o[1] > .4) }; }, lockScale: () => { Q.scaleMin = rScale; }, get q() { return QLEVEL; }, get info() { return { calls: renderer.info.render.calls, tris: renderer.info.render.triangles }; } };
 setRoomChoice(roomChoice);
 connect();
 loop();

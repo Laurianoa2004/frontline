@@ -65,7 +65,33 @@ WEAPONS = {
     "pistol":  dict(dmg=34,  hm=1.75, cd=0.11,  pel=1, lvl=1,  slot="s"),
     "deagle":  dict(dmg=55,  hm=2.0,  cd=0.27,  pel=1, lvl=10, slot="s"),
     "knife":   dict(dmg=150, hm=1.0,  cd=0.45,  pel=1, lvl=1,  slot="k"),
+    # nouvelles armes
+    "uzi":     dict(dmg=17,  hm=1.5,  cd=0.055, pel=1, lvl=2,  slot="p"),
+    "svd":     dict(dmg=62,  hm=2.0,  cd=0.22,  pel=1, lvl=4,  slot="p"),
+    "glock":   dict(dmg=18,  hm=1.6,  cd=0.055, pel=1, lvl=6,  slot="s"),
+    "vector":  dict(dmg=22,  hm=1.6,  cd=0.06,  pel=1, lvl=8,  slot="p"),
+    "p90":     dict(dmg=20,  hm=1.6,  cd=0.066, pel=1, lvl=11, slot="p"),
+    "revolver": dict(dmg=70, hm=2.0,  cd=0.45,  pel=1, lvl=14, slot="s"),
+    "scar":    dict(dmg=36,  hm=1.8,  cd=0.105, pel=1, lvl=15, slot="p"),
+    "rpg":     dict(dmg=0,   hm=1.0,  cd=1.5,   pel=1, lvl=16, slot="s"),
+    "aa12":    dict(dmg=13,  hm=1.3,  cd=0.2,   pel=8, lvl=20, slot="p"),
+    "minigun": dict(dmg=20,  hm=1.5,  cd=0.035, pel=1, lvl=24, slot="p"),
 }
+
+# grenades (l = létale, t = tactique) et atouts (k)
+EQUIP = {
+    "frag":     dict(lvl=1,  slot="l", name="Grenade"),
+    "semtex":   dict(lvl=3,  slot="l", name="Semtex"),
+    "molotov":  dict(lvl=9,  slot="l", name="Cocktail Molotov"),
+    "smoke":    dict(lvl=1,  slot="t", name="Fumigène"),
+    "flash":    dict(lvl=6,  slot="t", name="Grenade flash"),
+    "vest":     dict(lvl=1,  slot="k", name="Gilet pare-balles"),
+    "sprinter": dict(lvl=4,  slot="k", name="Sprinteur"),
+    "hands":    dict(lvl=7,  slot="k", name="Main sûre"),
+    "demo":     dict(lvl=12, slot="k", name="Artificier"),
+}
+# explosifs : dégâts maximum acceptés par explosion
+EXPLOSIVES = {"nade": 135, "frag": 135, "semtex": 145, "rpg": 165, "molotov": 16}
 
 # ================================================================ progression
 MAX_LEVEL = 30
@@ -83,7 +109,9 @@ CHALLENGES = [
     ("smg", "Nettoyeur", "Élimine {n} ennemis à la MP5", "w_smg", [10, 50, 150]),
     ("shotgun", "Portée de bras", "Élimine {n} ennemis au fusil à pompe", "w_shotgun", [10, 40, 120]),
     ("pistol", "Arme de poing", "Élimine {n} ennemis au pistolet", "pistol_kills", [5, 25, 80]),
-    ("nade", "Artificier", "Élimine {n} ennemis à la grenade", "nade_kills", [3, 15, 50]),
+    ("nade", "Artificier", "Élimine {n} ennemis avec des explosifs", "nade_kills", [3, 15, 50]),
+    ("rpg", "Démolisseur", "Élimine {n} ennemis au lance-roquettes", "w_rpg", [3, 15, 50]),
+    ("rain", "Déluge", "Appelle {n} pluies de missiles", "rains", [1, 5, 20]),
     ("knife", "Lame silencieuse", "Élimine {n} ennemis au couteau", "knife_kills", [1, 10, 30]),
     ("wins", "Champion", "Gagne {n} manches", "wins", [1, 5, 20]),
     ("matches", "Vétéran", "Termine {n} manches", "matches", [3, 15, 50]),
@@ -119,8 +147,8 @@ def rank_name(lvl):
 def default_data():
     return {"stats": {"kills": 0, "deaths": 0, "headshots": 0, "best_streak": 0, "long_kills": 0,
                       "sniper_kills": 0, "pistol_kills": 0, "nade_kills": 0, "knife_kills": 0,
-                      "wins": 0, "matches": 0, "maps": [], "wkills": {}, "team_wins": 0, "bot_kills": 0, "airstrikes": 0, "pickups": 0},
-            "ch": {}, "loadout": {"p": "ar", "s": "pistol"}}
+                      "wins": 0, "matches": 0, "maps": [], "wkills": {}, "team_wins": 0, "bot_kills": 0, "airstrikes": 0, "pickups": 0, "rains": 0},
+            "ch": {}, "loadout": {"p": "ar", "s": "pistol", "l": "frag", "t": "smoke", "k": "vest"}}
 
 
 # ================================================================ stockage des profils
@@ -241,7 +269,8 @@ class Profile:
         return self.stats.get(key, 0)
 
     def unlocked(self, w):
-        return w in WEAPONS and (UNLOCK_ALL or self.level >= WEAPONS[w]["lvl"])
+        c = WEAPONS.get(w) or EQUIP.get(w)
+        return bool(c) and (UNLOCK_ALL or self.level >= c["lvl"])
 
     def check_challenges(self):
         done = []
@@ -264,7 +293,7 @@ class Profile:
                         "reward": TIER_XP[tier] if tier < 3 else 0})
         return {"t": "profile", "name": self.name, "guest": self.guest, "level": lvl, "rank": rank_name(lvl),
                 "xp": self.xp, "cur": cur, "need": need, "max": MAX_LEVEL,
-                "unlocks": {w: (1 if UNLOCK_ALL else c["lvl"]) for w, c in WEAPONS.items()},
+                "unlocks": {w: (1 if UNLOCK_ALL else c["lvl"]) for w, c in list(WEAPONS.items()) + list(EQUIP.items())},
                 "loadout": self.data["loadout"], "stats": {k: v for k, v in self.stats.items() if k != "maps"},
                 "maps": len(self.stats["maps"]), "challenges": chs, "camos": CAMOS,
                 "ranks": RANKS}
@@ -487,7 +516,7 @@ BOT_DMG = float(os.environ.get("BOT_DMG", 0.6))
 REGEN_DELAY, REGEN_RATE = 3.0, 55.0
 MAX_ROOMS, ROOM_MAX_HUMANS = 30, 10
 CODE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
-STREAKS = {3: "uav", 5: "air"}
+STREAKS = {3: "uav", 5: "air", 7: "rain"}
 UAV_TIME, AIR_DELAY, AIR_RADIUS = 20, 2.5, 8.0
 
 
@@ -508,9 +537,11 @@ class Player:
         self.brain = None
         self.team = 0
         self.room = None
-        self.ks = {"uav": 0, "air": 0}
+        self.ks = {"uav": 0, "air": 0, "rain": 0}
         self.last_chat = 0.0
         self.lean = 0.0
+        self.maxhp = float(MAX_HP)
+        self.loadout = {}
 
     def info(self):
         return {"id": self.id, "name": self.name, "color": self.color, "alive": self.alive,
@@ -526,6 +557,7 @@ class Room:
     def __init__(self, code, private, mode="ffa", bots=6, skill_key="normal"):
         self.code, self.private, self.host = code, private, None
         self.players, self.nades, self.drops, self.airs, self.uav = {}, {}, {}, [], {}
+        self.smokes = []
         self.i = random.randrange(len(MAPS)) if private else 0
         self.cur = MAPDEFS[MAPS[self.i]]
         self.match = {"state": "play", "end_at": time.monotonic() + MATCH_TIME, "restart_at": 0.0,
@@ -602,12 +634,13 @@ async def spawn(R, p):
     scored.sort(reverse=True)
     _, sx, sz = random.choice(scored[:3])
     p.p = [float(sx), 0.0, float(sz)]
-    p.hp, p.alive, p.respawn_at, p.streak = float(MAX_HP), True, None, 0
+    p.maxhp = float(MAX_HP + (50 if (not p.is_bot and p.profile and p.profile.data["loadout"].get("k") == "vest") else 0))
+    p.hp, p.alive, p.respawn_at, p.streak = p.maxhp, True, None, 0
     p.prot_until = now + SPAWN_PROTECTION
     p.ry = math.atan2(sx, sz)
     if p.brain:
         p.brain.reset()
-    await R.broadcast({"t": "spawn", "id": p.id, "p": p.p, "ry": p.ry, "prot": SPAWN_PROTECTION})
+    await R.broadcast({"t": "spawn", "id": p.id, "p": p.p, "ry": p.ry, "prot": SPAWN_PROTECTION, "hp": int(p.maxhp)})
 
 
 async def grant(p, events):
@@ -655,11 +688,11 @@ async def on_kill(R, att, tgt, w, head):
     if head:
         st["headshots"] += 1
         ev.append(("Tir à la tête", 50))
-    if w == "nade":
+    if w in ("nade", "frag", "semtex", "molotov", "rpg"):
         st["nade_kills"] += 1
-        ev.append(("Grenade", 25))
-    elif w == "air":
-        ev.append(("Frappe aérienne", 25))
+        ev.append(({"rpg": "Roquette", "molotov": "Brûlé", "semtex": "Semtex"}.get(w, "Grenade"), 25))
+    elif w in ("air", "rain"):
+        ev.append(("Frappe aérienne" if w == "air" else "Pluie de missiles", 25))
     elif w == "knife":
         st["knife_kills"] += 1
         ev.append(("Couteau", 50))
@@ -667,7 +700,7 @@ async def on_kill(R, att, tgt, w, head):
         st["sniper_kills"] += 1
     elif w in ("pistol", "deagle"):
         st["pistol_kills"] += 1
-    if w not in ("air", "nade") and math.hypot(att.p[0] - tgt.p[0], att.p[2] - tgt.p[2]) >= 40:
+    if w not in ("air", "rain", "nade", "frag", "semtex", "molotov", "rpg") and math.hypot(att.p[0] - tgt.p[0], att.p[2] - tgt.p[2]) >= 40:
         st["long_kills"] += 1
         ev.append(("Longue distance", 50))
     bonus = {3: 150, 5: 300, 10: 600, 15: 1000}.get(att.streak)
@@ -759,10 +792,10 @@ async def restart_match(R, next_map=True):
     M["state"] = "play"
     M["end_at"] = time.monotonic() + MATCH_TIME
     M["ts"] = {1: 0, 2: 0}
-    R.nades.clear(); R.drops.clear(); R.airs.clear(); R.uav.clear()
+    R.nades.clear(); R.drops.clear(); R.airs.clear(); R.uav.clear(); R.smokes.clear()
     for p in R.players.values():
         p.k = p.d = p.streak = 0
-        p.ks = {"uav": 0, "air": 0}
+        p.ks = {"uav": 0, "air": 0, "rain": 0}
         p.alive = False
     await sync_bots(R, quiet=True)
     await R.broadcast({"t": "start", "tl": MATCH_TIME, "map": map_payload(R.cur),
@@ -783,16 +816,23 @@ async def handle_hit(R, att, m):
     if tgt.id != att.id and not enemies_of(att, tgt):
         return  # tir ami désactivé
     head = False
-    if w == "nade":
+    if w in EXPLOSIVES:
         n = R.nades.get(str(m.get("nade")))
-        if not n or n["owner"] != att.id or now - n["t"] > 6 or tgt.id in n["hit"]:
+        if not n or n["owner"] != att.id or n["kind"] != w:
             return
-        n["hit"].add(tgt.id)
+        if w == "molotov":  # le feu brûle par petites touches pendant quelques secondes
+            if now - n["t"] > 14 or now - n["hit"].get(tgt.id, 0) < 0.4:
+                return
+            n["hit"][tgt.id] = now
+        else:
+            if now - n["t"] > 8 or tgt.id in n["hit"]:
+                return
+            n["hit"][tgt.id] = now
         try:
-            dmg = max(0, min(130, int(m.get("dmg", 0))))
+            dmg = max(0, min(EXPLOSIVES[w], int(m.get("dmg", 0))))
         except (TypeError, ValueError):
             return
-    elif w in WEAPONS:
+    elif w in WEAPONS and w != "rpg":
         if tgt.id == att.id or not att.alive or (att.profile and not att.profile.unlocked(w)):
             return
         c = WEAPONS[w]
@@ -810,7 +850,7 @@ async def handle_hit(R, att, m):
         head = h > 0
         dmg = round(c["dmg"] * (n - h) + c["dmg"] * c["hm"] * h)
         if w == "knife":
-            dmg = MAX_HP  # le couteau tue toujours
+            dmg = int(tgt.maxhp)  # le couteau tue toujours
     else:
         return
     if now < tgt.prot_until or dmg <= 0:
@@ -823,9 +863,10 @@ async def run_airstrike(R, s):
     if not owner:
         return
     bx0, bz0 = s["p"]
-    for k in range(3):
+    w = s.get("w", "air")
+    for k in range(s.get("n", 3)):
         ang = random.uniform(0, math.tau)
-        r = 0 if k == 0 else random.uniform(2.5, 5)
+        r = 0 if k == 0 else random.uniform(2.5, 5) * (0.6 if w == "rain" else 1)
         bx, bz = bx0 + math.cos(ang) * r, bz0 + math.sin(ang) * r
         await R.broadcast({"t": "blast", "p": [round(bx, 2), 0.3, round(bz, 2)]})
         for q in list(R.players.values()):
@@ -834,7 +875,7 @@ async def run_airstrike(R, s):
             d = math.hypot(q.p[0] - bx, q.p[2] - bz)
             if d > AIR_RADIUS or seg_blocked((bx, 1.2, bz), (q.p[0], q.p[1] + 1.0, q.p[2]), R.cur["solid"]):
                 continue
-            await apply_damage(R, owner, q, round(120 * (1 - d / AIR_RADIUS) + 30), "air", False)
+            await apply_damage(R, owner, q, round(120 * (1 - d / AIR_RADIUS) + 30), w, False)
         await asyncio.sleep(0.35)
 
 
@@ -891,7 +932,22 @@ def bot_move(R, b, dx, dz, speed, dt):
     b.p = [round(max(-47, min(47, x)), 2), 0.0, round(max(-47, min(47, z)), 2)]
 
 
+def smoke_blocks(R, a, b):
+    now = time.monotonic()
+    for (sx, sz, until) in R.smokes:
+        if now > until:
+            continue
+        dx, dz = b[0] - a[0], b[2] - a[2]
+        L2 = dx * dx + dz * dz or 1e-9
+        u = max(0.0, min(1.0, ((sx - a[0]) * dx + (sz - a[2]) * dz) / L2))
+        if math.hypot(a[0] + u * dx - sx, a[2] + u * dz - sz) < 4.2:
+            return True
+    return False
+
+
 def can_see(R, a, t):
+    if R.smokes and smoke_blocks(R, a.p, t.p):
+        return False
     return not seg_blocked((a.p[0], 1.55, a.p[2]), (t.p[0], t.p[1] + (0.35 if t.c == 2 else 0.9 if t.c else 1.3), t.p[2]), R.cur["solid"])
 
 
@@ -1025,7 +1081,7 @@ async def sync_bots(R, quiet=False):
             used.add(name)
             b = Player(next_id, None, name, TEAM_COLORS.get(team) or random.choice(BOT_COLORS), bot=True)
             b.team, b.room = team, R
-            b.w = random.choice(["ar", "smg", "ak"])
+            b.w = random.choice(["ar", "smg", "ak", "uzi", "scar", "vector"])
             b.brain = Brain()
             next_id += 1
             R.players[b.id] = b
@@ -1115,6 +1171,10 @@ async def ws_handler(request):
                     profile.data["loadout"]["p"] = p_
                 if s_ in WEAPONS and WEAPONS[s_]["slot"] == "s" and profile.unlocked(s_):
                     profile.data["loadout"]["s"] = s_
+                for sl in ("l", "t", "k"):
+                    v_ = m.get(sl)
+                    if v_ in EQUIP and EQUIP[v_]["slot"] == sl and profile.unlocked(v_):
+                        profile.data["loadout"][sl] = v_
                 await profile.save()
                 await send_ws(ws, profile.payload())
                 continue
@@ -1215,10 +1275,25 @@ async def ws_handler(request):
                     await change_mode(R, player, mode, nb, sk)
             elif t == "nade":
                 nid = str(m.get("id", ""))[:32]
+                kind = m.get("kind", "frag")
+                if kind == "nade":
+                    kind = "frag"
                 p, v = vec3(m.get("p")), vec3(m.get("v"))
-                if player.alive and p and v and nid and nid not in R.nades:
-                    R.nades[nid] = {"owner": player.id, "t": time.monotonic(), "hit": set()}
-                    await R.broadcast({"t": "nade", "id": nid, "owner": player.id, "p": p, "v": v}, exclude=player.id)
+                ok_kind = kind in ("frag", "semtex", "molotov", "smoke", "flash", "rpg")
+                if kind == "rpg" and player.profile and not player.profile.unlocked("rpg"):
+                    ok_kind = False
+                if player.alive and p and v and nid and nid not in R.nades and ok_kind:
+                    R.nades[nid] = {"owner": player.id, "t": time.monotonic(), "hit": {}, "kind": kind}
+                    await R.broadcast({"t": "nade", "id": nid, "owner": player.id, "p": p, "v": v, "kind": kind}, exclude=player.id)
+            elif t == "boom":
+                nid = str(m.get("id", ""))[:32]
+                n = R.nades.get(nid)
+                p = vec3(m.get("p"))
+                if n and n["owner"] == player.id and p and not n.get("boom"):
+                    n["boom"] = True
+                    if n["kind"] == "smoke":
+                        R.smokes = [x for x in R.smokes if x[2] > time.monotonic()] + [(p[0], p[2], time.monotonic() + 11)]
+                    await R.broadcast({"t": "boom", "id": nid, "p": p, "kind": n["kind"], "owner": player.id}, exclude=player.id)
             elif t == "chat":
                 now = time.monotonic()
                 text = re.sub(r"[\x00-\x1f]", "", str(m.get("text", ""))).strip()[:120]
@@ -1229,11 +1304,21 @@ async def ws_handler(request):
                                       exclude=None)
             elif t == "ks":
                 k = m.get("k")
-                if k not in ("uav", "air") or player.ks.get(k, 0) <= 0 or R.match["state"] != "play" or not player.alive:
+                if k not in ("uav", "air", "rain") or player.ks.get(k, 0) <= 0 or R.match["state"] != "play" or not player.alive:
                     continue
                 player.ks[k] -= 1
                 now = time.monotonic()
-                if k == "uav":
+                if k == "rain":
+                    foes = [q for q in R.players.values() if q.alive and enemies_of(player, q)]
+                    random.shuffle(foes)
+                    targets = [[q.p[0], q.p[2]] for q in foes[:5]] or [[random.uniform(-30, 30), random.uniform(-30, 30)] for _ in range(3)]
+                    for i, (x, z) in enumerate(targets):
+                        R.airs.append({"owner": player.id, "at": now + AIR_DELAY + i * 0.4, "p": [x, z], "n": 2, "w": "rain"})
+                        await R.broadcast({"t": "air", "owner": player.id, "p": [round(x, 2), round(z, 2)], "delay": AIR_DELAY + i * 0.4})
+                    if player.profile:
+                        player.profile.stats["rains"] = player.profile.stats.get("rains", 0) + 1
+                    await R.broadcast({"t": "toast", "k": "⚠ PLUIE DE MISSILES", "v": f"Lancée par {player.name}", "s": "À couvert !"})
+                elif k == "uav":
                     key = ("t", player.team) if player.team else ("p", player.id)
                     R.uav[key] = now + UAV_TIME
                     await R.broadcast({"t": "uav", "owner": player.id, "team": player.team, "dur": UAV_TIME})
@@ -1270,7 +1355,7 @@ async def ws_handler(request):
 
 async def room_tick(R, dt, now):
     M = R.match
-    for nid in [k for k, n in R.nades.items() if now - n["t"] > 10]:
+    for nid in [k for k, n in R.nades.items() if now - n["t"] > 16]:
         del R.nades[nid]
     if M["state"] == "play" and now >= M["end_at"]:
         await end_match(R)
@@ -1289,14 +1374,14 @@ async def room_tick(R, dt, now):
         for p in R.players.values():
             if p.alive and math.hypot(p.p[0] - d["p"][0], p.p[2] - d["p"][1]) < 1.7:
                 del R.drops[did]
-                p.hp = min(float(MAX_HP), p.hp + 50)
+                p.hp = min(p.maxhp, p.hp + 50)
                 if p.profile:
                     p.profile.stats["pickups"] = p.profile.stats.get("pickups", 0) + 1
                 await R.broadcast({"t": "pick", "id": did, "by": p.id})
                 break
     for p in list(R.players.values()):
-        if p.alive and p.hp < MAX_HP and now - p.last_dmg > REGEN_DELAY:
-            p.hp = min(float(MAX_HP), p.hp + REGEN_RATE * dt)
+        if p.alive and p.hp < p.maxhp and now - p.last_dmg > REGEN_DELAY:
+            p.hp = min(p.maxhp, p.hp + REGEN_RATE * dt)
         if not p.alive and p.respawn_at and now >= p.respawn_at and M["state"] == "play":
             await spawn(R, p)
         if p.is_bot and p.id in R.players:

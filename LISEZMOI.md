@@ -59,6 +59,20 @@ devient l'hôte. La salle se ferme quand tout le monde est parti. 10 joueurs max
 
 ## 4. Nouveautés de combat
 
+### Arsenal étendu (v8)
+- **Nouvelles armes** : Uzi (niv. 2), Dragunov SVD à lunette (niv. 4), Glock 18 automatique (niv. 6), Vector (niv. 8), P90 (niv. 11), Magnum .44 (niv. 14), SCAR-H (niv. 15), **RPG-7** lance-roquettes (niv. 16), **AA-12** fusil à pompe automatique (niv. 20), **Minigun** (niv. 24, les canons doivent tourner avant de tirer, tu marches moins vite).
+- **Grenades** : touche **G** = grenade létale (Grenade, Semtex collante niv. 3, Cocktail Molotov niv. 9) ; touche **F** = grenade tactique (Fumigène qui aveugle aussi les robots, Grenade flash niv. 6). Sur téléphone : boutons GREN. et TACT.
+- **Atouts** (un au choix) : Gilet pare-balles (200 PV), Sprinteur (niv. 4), Main sûre (niv. 7), Artificier (niv. 12, une grenade de plus de chaque).
+- **Série de 7** : pluie de missiles (touche **7** ou bouton MISSILES), qui vise automatiquement les ennemis.
+- Tout se choisit dans l'onglet **Arsenal** ou dans le menu pause.
+
+### Viser comme un sniper
+1. Équipe le L115, le Dragunov SVD ou le Barrett .50.
+2. **Clic droit** (maintenu) pour regarder dans la lunette. Sur téléphone : bouton VISER.
+3. **Molette** ou touches **+ / −** pour zoomer (jusqu'à ×12, ×16 avec le Barrett). Sur téléphone : ZOOM + / ZOOM −.
+4. Maintiens **Maj** pour retenir ta respiration et stabiliser la visée (bouton SOUFFLE sur téléphone).
+5. Le télémètre indique la distance de la cible ; tire au clic gauche.
+
 - **Plus résistant** : 150 points de vie, régénération après 3 s, protection de 2,5 s à la réapparition.
   Les robots visent moins bien et font moins de dégâts.
 - **Séries d'éliminations** (sans mourir) :
