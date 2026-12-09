@@ -1976,7 +1976,7 @@ function updateZones(dt) {
       for (const s of z.g.children) { s.scale.setScalar(s.userData.r * Math.min(1, age / 1.5)); s.material.opacity = 0.92 * Math.min(1, left / 1.5); s.rotation.y += dt * .2; }
     } else {
       for (let k = 0; k < 2; k++) burst(z.at.clone().add(new THREE.Vector3((Math.random() - .5) * 6, 0.1, (Math.random() - .5) * 6)), 'fire', 1, 1.5, 0.3, 0.5, -1.5);
-      if (Math.random() < dt * 2) burst(z.at, 'smoke', 1, 1, 0.8, 1.6, -1);
+      if (Math.random() < dt * 1.2) puff(z.at, .45, 1);
       if (z.owner === myId && now >= z.next) {
         z.next = now + 0.5;
         const tg = [];
@@ -2001,8 +2001,7 @@ function boomFx(at, big = 1) {
 }
 // fumée d'explosion : sprites doux qui montent et s'élargissent (au lieu de gros cubes)
 const puffs = [];
-function puff(at, big = 1) {
-  const n = HD ? 7 : 4;
+function puff(at, big = 1, n = HD ? 7 : 4) {
   for (let i = 0; i < n; i++) {
     let p_ = puffs.find(q => q.life <= 0);
     if (!p_) { if (puffs.length >= 40) break; p_ = { sp: new THREE.Sprite(new THREE.SpriteMaterial({ map: softTex, color: 0x4a4642, transparent: true, depthWrite: false })), life: 0 }; scene.add(p_.sp); puffs.push(p_); }
@@ -2043,7 +2042,7 @@ function updateDropsMarks(dt) {
 function explode(n) {
   const at = n.pos.clone().add(new THREE.Vector3(0, 0.15, 0));
   const kind = n.kind || 'frag';
-  if (kind === 'smoke') { addSmoke(n.pos); burst(at, 'smoke', 10, 3, 0.8, 1.5, 0.5); const s = spatial(at); bang('boom', s.vol * 0.3, s.pan); return; }
+  if (kind === 'smoke') { addSmoke(n.pos); puff(at, .8, 5); const s = spatial(at); bang('boom', s.vol * 0.3, s.pan); return; }
   if (kind === 'flash') {
     burst(at, 'spark', 20, 8, 0.05, 0.3, 2); flashLight.position.copy(at); flashLight.intensity = 200;
     const s = spatial(at); bang('boom', s.vol * 0.8, s.pan);
